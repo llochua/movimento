@@ -643,6 +643,52 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .train-today-left,.train-today-info,.tl-body{min-width:0;}
 .train-today-type,.tl-name,.tl-sub{overflow-wrap:anywhere;}
 .train-today-change{flex-shrink:0;}
+/* Hoy — preservar reloj y hero; unificar el resto de la agenda */
+.day-dashboard{padding:22px 20px 18px;border-bottom:1px solid var(--c-border);background:var(--c-surface);}
+.day-dashboard-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}
+.day-kicker{font:800 12px 'Barlow Condensed',sans-serif;letter-spacing:.13em;color:var(--c-text2);}
+.day-dashboard-title{font:900 44px/.95 'Barlow Condensed',sans-serif;letter-spacing:-1.5px;color:var(--c-text);margin:7px 0 10px;}
+.day-dashboard-title span{font-size:25px;color:var(--c-text2);font-weight:700;}
+.day-dashboard-meta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-bottom:10px;color:var(--c-text2);font-size:12px;}
+.day-dashboard-meta strong{font:900 27px/1 'Barlow Condensed',sans-serif;color:var(--c-text);}
+.day-progress{height:6px;border-radius:8px;overflow:hidden;background:var(--c-border);}
+.day-progress>div{height:100%;background:var(--c-lime);border-radius:8px;transition:width .25s;}
+[data-theme="light"] .day-progress>div{background:#0d0d0d;}
+.day-counts{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;color:var(--c-text2);}
+.day-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:17px;}
+.day-tool{min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--c-border);border-radius:9px;background:var(--c-surface2);color:var(--c-text);font:800 15px/1.1 'Barlow Condensed',sans-serif;cursor:pointer;padding:9px;}
+.day-tool-add{background:var(--c-lime);color:#0d0d0d;border-color:transparent;}
+.day-tool-add span{font:600 21px/1 sans-serif;}
+.day-setup-note{font-size:12px;color:var(--c-text2);margin-top:10px;}
+.agenda-title{display:flex;justify-content:space-between;align-items:center;padding:20px 20px 12px;font-size:21px;letter-spacing:0;color:var(--c-text);text-transform:none;}
+.agenda-title span{font:500 12px system-ui,sans-serif;color:var(--c-text2);}
+.tl-row{position:relative;align-items:center;min-height:72px;gap:10px;padding:0 20px;animation:none;}
+.tl-row.dim{opacity:1;}
+.tl-row.current{background:var(--c-surface2);}
+.tl-t{width:42px;padding-top:0;color:var(--c-text2);font-size:15px;}
+.tl-g{width:28px;align-self:center;}
+.tl-dot{width:26px;height:26px;margin:0;}
+.tl-dot svg{width:14px;height:14px;}
+.tl-line{display:none;}
+.tl-body{padding:13px 0;border-bottom:0;min-width:0;}
+.tl-row:after{content:'';position:absolute;bottom:0;left:20px;right:20px;height:1px;background:var(--c-border);pointer-events:none;}
+.tl-name{font-size:19px;text-transform:none;letter-spacing:0;}
+.tl-name.done{color:var(--c-text2);}
+.tl-sub{font-size:12px;color:var(--c-text2);margin-top:4px;}
+.tl-badges:empty{display:none;}
+.tl-bdg{font-size:11px;}
+.agenda-chevron{font-size:24px;color:var(--c-text2);transition:transform .15s;flex-shrink:0;}
+.tl-row[aria-expanded="true"] .agenda-chevron{transform:rotate(90deg);}
+.tl-detail{margin:0 20px 8px;}
+.agenda-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+.agenda-actions .td-btn{min-height:46px;padding:8px 5px;font-size:14px;}
+.agenda-actions .td-btn-primary{background:var(--c-lime);color:#0d0d0d;}
+.td-btn-secondary{color:var(--c-text2);}
+.agenda-empty{padding:14px 20px;color:var(--c-text2);font-size:14px;}
+.tl-sep-lbl{font-size:12px;color:var(--c-text2);}
+.nbtn{min-height:48px;font-size:11px;letter-spacing:.02em;}
+.hero-cta-sec{min-height:44px;color:rgba(255,255,255,.78);}
+.day-tool:focus-visible,.tl-row:focus-visible,.td-btn:focus-visible,.nbtn:focus-visible{outline:2px solid var(--c-orange);outline-offset:-2px;}
 </style>
 </head>
 <body>
@@ -1388,7 +1434,7 @@ function actionTime(){var nm=nowM();return pad(Math.floor(nm/60))+':'+pad(nm%60)
 function markStart(id){
   var state=dayState(),item=state.sc.find(function(i){return i.id===id;});
   var l=state.log,entry=l[id]||{};
-  if(!item||item.t>state.nm||entry.done||entry.skip||entry.start)return;
+  if(!item||entry.done||entry.skip||entry.skipped||entry.start)return;
   if(navigator.vibrate)navigator.vibrate(30);
   entry.start=actionTime();entry.name=item.name;entry.scheduled=item.t;l[id]=entry;saveLog(l);
   renderHoy();
@@ -1451,12 +1497,16 @@ function renderHero(state){
 
   // Header stats
   var st=calcStreak();
-  var pct=Math.min(100,Math.round(st.total/20*100));
+  var month=todayKey().slice(0,7),monthly=0;
+  for(var k in localStorage){if(k.indexOf('mv_log_'+month+'-')===0){
+    try{var day=JSON.parse(localStorage.getItem(k)||'{}');if(Object.keys(day).some(function(id){return !!day[id].done;}))monthly++;}catch(e){}
+  }}
+  var pct=state.sc.length?Math.round(state.sc.filter(function(it){return !!(log[it.id]||{}).done;}).length/state.sc.length*100):0;
   var hs=document.getElementById('hstats');
   if(hs)hs.innerHTML=
-    '<div class="hstat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 6-6 8-6 14a6 6 0 0012 0c0-6-6-8-6-14z"/></svg><span class="hstat-val">'+st.streak+'</span><span>días</span></div>'+
+    '<div class="hstat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 6-6 8-6 14a6 6 0 0012 0c0-6-6-8-6-14z"/></svg><span class="hstat-val">'+st.streak+'</span><span>días de racha</span></div>'+
     '<div style="width:1px;height:12px;background:var(--c-border)"></div>'+
-    '<div class="hstat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span class="hstat-val">'+st.total+'</span><span>este mes</span></div>'+
+    '<div class="hstat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span class="hstat-val">'+monthly+'</span><span>días este mes</span></div>'+
     '<div class="hprog"><div class="hprog-bar" style="width:'+pct+'%"></div></div>';
 
   var nextItem=state.next;
@@ -1614,110 +1664,26 @@ function renderHeroRest(){
   '</div>';
 }
 
-function extraSummaryRows(state){
-  var log=state?state.log:getLog(),sc=state?state.sc:buildSchedule();
-  return sc.filter(function(it){return it.removable;}).map(function(it){
-    var entry=log[it.id]||{},status=entry.done?' · Hecho':entry.skip||entry.skipped?' · Saltado':entry.start?' · En curso':'';
-    var time=pad(Math.floor(it.t/60))+':'+pad(it.t%60);
-    return '<div class="train-today-card train-extra-card"><div class="train-today-left"><div class="train-today-dot"></div><div class="train-today-info"><div class="train-today-type">'+(entry.done?'✓ ':entry.skip||entry.skipped?'× ':'')+it.name.replace(/ \(extra\)$/,'')+'</div><div class="train-today-meta">'+time+' · Extra'+status+'</div></div></div><button class="train-today-change" data-extra-view="'+it.id+'">Ver</button></div>';
-  }).join('');
-}
-function wireExtraSummary(wrap){
-  wrap.querySelectorAll('[data-extra-view]').forEach(function(btn){btn.onclick=function(){
-    var id=btn.getAttribute('data-extra-view'),row=document.querySelector('[data-tlid="'+id+'"]');
-    if(!row)return;
-    if(openDetailId!==id)row.click();
-    row.scrollIntoView({block:'start',behavior:'smooth'});
-  };});
-}
 function renderTrainToday(type,state){
   var wrap=document.getElementById('train-today-wrap');
   if(!wrap)return;
-  var sp=state?state.special:getSpecial();
+  state=state||dayState();
+  var sp=state.special;
   if(type==='rest'||(sp&&sp!=='no_laboral_quedo'&&sp!=='no_laboral_salgo')){wrap.innerHTML='';return;}
-  var conf=getPlanConf();
-
-  if(!conf&&type==='cardio'){
-    wrap.innerHTML='<div class="train-today">'+
-      '<div class="train-today-card">'+
-        '<div class="train-today-left">'+
-          '<div class="train-today-dot"></div>'+
-          '<div class="train-today-info">'+
-            '<div class="train-today-type">Cardio — sin configurar</div>'+
-            '<div class="train-today-meta">Define dónde y a qué hora</div>'+
-          '</div>'+
-        '</div>'+
-        '<button class="train-today-change" id="tt-change">Configurar</button>'+
-      '</div>'+
-      extraSummaryRows(state)+
-      '<button class="train-today-extra" id="tt-extra">'+
-        '<svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;stroke-width:3;fill:none;flex-shrink:0"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'+
-        'Agregar actividad extra'+
-      '</button>'+
-    '</div>';
-    var chg=document.getElementById('tt-change');
-    if(chg){(function(t){chg.onclick=function(){openSetup(t);};})(type);}
-    var ex=document.getElementById('tt-extra');
-    if(ex)ex.onclick=function(){openExtraSheet();};
-    wireExtraSummary(wrap);return;
-  }
-
-  if(!conf&&type==='cardio'){wrap.innerHTML='';return;}
-
-  var cc=getCardioChoice();
-  var pc=getPesasChoice();
-  var st=getSettings();
-  var defH=type==='pesas'?st.pesasDefaultH:st.cardioDefaultH;
-  var tVal=getTrainTime(type==='pesas'?'pesas':'cardio',defH*60);
-  var tStr=pad(Math.floor(tVal/60))+':'+pad(tVal%60);
-
-  // Tipo y color
-  var typeLabel,typeColor,dotColor,where,metaStr;
-  if(type==='pesas'){
-    typeLabel='Pesas '+getPesasDay();
-    typeColor='var(--c-orange)';
-    dotColor='#FF4500';
-    where=pc==='gym'?'Gym':'Casa';
-    var r=RUTINA[getPesasDay()]||{};
-    metaStr=where+' · '+tStr+' · '+(RUTINA[getPesasDay()]||{sub:''}).sub;
-  } else {
-    var cardioNames={alberca:'Alberca',cancha:'Cancha',gym:'Gym'};
-    typeLabel=cardioNames[cc]||'Cardio';
-    typeColor='var(--c-lime-dk)';
-    dotColor='var(--c-lime)';
-    where=cardioNames[cc]||'—';
-    metaStr=where+' · '+tStr;
-  }
-
-
-  // Verificar si la actividad principal ya está hecha
-  var log=state?state.log:getLog();
-  var mainLog=log[type]||{};
-  var mainDone=!!mainLog.done;
-
-  wrap.innerHTML='<div class="train-today">'+
-    '<div class="train-today-card">'+
-      '<div class="train-today-left">'+
-        '<div class="train-today-dot"></div>'+
-        '<div class="train-today-info">'+
-          '<div class="train-today-type">'+(mainDone?'✓ ':mainLog.skip?'× ':'')+typeLabel+'</div>'+
-          '<div class="train-today-meta">'+metaStr+(mainLog.skip?' · Saltado':mainDone?' · Hecho':'')+'</div>'+
-        '</div>'+
-      '</div>'+
-      '<button class="train-today-change" id="tt-change">'+(mainDone?'Ver':'Cambiar')+'</button>'+
-    '</div>'+
-    extraSummaryRows(state)+
-    '<button class="train-today-extra" id="tt-extra">'+
-      '<svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;stroke-width:3;fill:none;flex-shrink:0"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'+
-      'Agregar actividad extra'+
-    '</button>'+
-  '</div>';
-
-  var chg=document.getElementById('tt-change');
-  if(chg){(function(t){chg.onclick=function(){openSetup(t);};})(type);}
-  var ex=document.getElementById('tt-extra');
-  if(ex)ex.onclick=function(){openExtraSheet();};
-  wireExtraSummary(wrap);
+  var conf=getPlanConf(),mainLog=state.log[type]||{};
+  var total=state.sc.length,done=state.sc.filter(function(it){return !!(state.log[it.id]||{}).done;}).length;
+  var skipped=state.sc.filter(function(it){var l=state.log[it.id]||{};return !l.done&&(l.skip||l.skipped);}).length;
+  var remaining=total-done-skipped;
+  var pct=total?Math.round(done/total*100):0;
+  wrap.innerHTML='<section class="day-dashboard" aria-label="Resumen y agenda de hoy">'+
+    '<div class="day-dashboard-head"><div><div class="day-kicker">TU DÍA</div><div class="day-dashboard-title">'+done+'<span> / '+total+'</span></div></div><div class="day-dashboard-meta"><strong>'+pct+'%</strong><span>completado</span></div></div>'+
+    '<div class="day-progress" role="progressbar" aria-label="Actividades completadas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div style="width:'+pct+'%"></div></div>'+
+    '<div class="day-counts"><span>'+remaining+' pendientes</span><span>'+skipped+' saltadas</span></div>'+
+    '<div class="day-tools"><button type="button" class="day-tool" id="tt-change">'+(!conf?'Configurar entrenamiento':mainLog.done?'Ver entrenamiento':'Cambiar entrenamiento')+'</button><button type="button" class="day-tool day-tool-add" id="tt-extra"><span aria-hidden="true">+</span> Actividad extra</button></div>'+
+    (!conf?'<div class="day-setup-note">El entrenamiento aún no está confirmado.</div>':'')+
+    '</section>';
+  document.getElementById('tt-change').onclick=function(){openSetup(type);};
+  document.getElementById('tt-extra').onclick=function(){openExtraSheet();};
 }
 
 // ── RENDER TIMELINE ───────────────────────────────────────────────────
@@ -1730,18 +1696,18 @@ function renderTL(sc,log,nm,next){
   var pending=[],done=[];
   sc.forEach(function(item){
     var il=log[item.id]||{};
-    if(il.done||il.skip)done.push(item);
+    if(il.done||il.skip||il.skipped)done.push(item);
     else pending.push(item);
   });
 
-  var html='<div class="tl-section-label">Tu día</div>';
+  var html='<div class="tl-section-label agenda-title">Agenda <span>'+pending.length+' pendientes</span></div>';
 
   function renderItems(arr,dimmed){
     var cc2=getCardioChoice();
     arr.forEach(function(item,idx){
       var il=log[item.id]||{};
-      var isDone=!!il.done,isSkip=!!il.skip;
-      var isCurrent=!isDone&&!isSkip&&next&&next.id===item.id&&(item.t<=nm||il.start);
+      var isDone=!!il.done,isSkip=!!(il.skip||il.skipped);
+      var isCurrent=!isDone&&!isSkip&&(!!il.start||(next&&next.id===item.id&&item.t<=nm));
       var isFuture=item.t>nm;
       var isOpen=openDetailId===item.id;
       var isLast=idx===arr.length-1;
@@ -1768,12 +1734,12 @@ function renderTL(sc,log,nm,next){
         item.type==='pesas'?'tl-bdg bdg-pesas':item.type==='cardio'?(regModality(item)==='cancha'?'tl-bdg bdg-cancha':regModality(item)==='gym'?'tl-bdg bdg-gym':'tl-bdg bdg-cardio'):
         item.type==='caminar'?'tl-bdg bdg-caminar':
         item.type==='fijo'?'tl-bdg bdg-fijo':'tl-bdg bdg-pausa';
-      var bdgTxt=isDone?'✓ hecho':isSkip?'saltado':isCurrent?(il.start?'en curso':'¡ahora!'):
+      var bdgTxt=isDone?'Hecho':isSkip?'Saltado':isCurrent?(il.start?'En curso':'Ahora'):
         item.type==='pesas'?'pesas':item.type==='cardio'?'cardio':
         item.type==='caminar'?'caminar':
         item.type==='fijo'?'casa':'pausa';
 
-      html+='<div class="tl-row'+(dimmed?' dim':'')+'" data-tlid="'+item.id+'">'+
+      html+='<div role="button" tabindex="0" aria-expanded="'+isOpen+'" aria-controls="det-'+item.id+'" class="tl-row'+(dimmed?' dim':'')+(isCurrent?' current':'')+'" data-tlid="'+item.id+'">'+
         '<div class="tl-t'+(isCurrent?' now':'')+'">'+pad(Math.floor(item.t/60))+':'+pad(item.t%60)+'</div>'+
         '<div class="tl-g">'+
           '<div class="'+dc+'">'+dotIcon+'</div>'+
@@ -1781,10 +1747,11 @@ function renderTL(sc,log,nm,next){
         '</div>'+
         '<div class="tl-body">'+
           '<div class="tl-name'+(isDone?' done':isCurrent?' now':'')+'">'+item.name+'</div>'+
-          '<div class="tl-sub">'+(item.desc?item.desc.split('|')[0].split('\n')[0]:'')+'</div>'+
-          '<div class="tl-badges"><span class="'+bdgCls+'">'+bdgTxt+'</span>'+(item.removable?'<span class="tl-bdg bdg-extra">extra</span>':'')+
+          '<div class="tl-sub">'+(item.type==='pausa'?'Pausa activa':item.type==='pesas'?'Fuerza':item.type==='cardio'?'Cardio':item.type==='caminar'?'Movimiento':'Core')+(item.removable?' · Extra':'')+'</div>'+
+          '<div class="tl-badges">'+(isDone||isSkip||isCurrent?'<span class="'+bdgCls+'">'+bdgTxt+'</span>':'')+
           '</div>'+
         '</div>'+
+        '<span class="agenda-chevron" aria-hidden="true">›</span>'+
       '</div>';
 
       // Acento por tipo — manejado por CSS class, no inline style
@@ -1832,10 +1799,9 @@ function renderTL(sc,log,nm,next){
           '<button class="td-btn td-btn-secondary" data-action="undo" data-id="'+item.id+'">Deshacer</button>'+
         '</div>';
         dSt='<div class="td-status">En curso desde las '+il.start+'</div>';
-      } else if(isFuture){
-        dBtn='<div class="td-avail">Disponible a las '+pad(Math.floor(item.t/60))+':'+pad(item.t%60)+'</div>';
       } else {
-        dBtn='<div class="td-action">'+(item.removable?'<button class="td-btn td-btn-primary" data-action="start" data-id="'+item.id+'">Iniciar</button>':'')+'<button class="td-btn td-btn-primary" data-action="quickdone" data-id="'+item.id+'" style="background:var(--c-lime);color:#0D0D0D">Lo hice ✓</button><button class="td-btn td-btn-secondary" data-action="skip" data-id="'+item.id+'">Saltar</button></div>';
+        var startLabel=isFuture?'Adelantar':'Iniciar';
+        dBtn='<div class="td-action agenda-actions"><button class="td-btn td-btn-primary" data-action="start" data-id="'+item.id+'">'+startLabel+'</button><button class="td-btn td-btn-secondary" data-action="quickdone" data-id="'+item.id+'">Lo hice</button><button class="td-btn td-btn-secondary" data-action="skip" data-id="'+item.id+'">Saltar</button></div>';
       }
 
       var removeBtn='';
@@ -1851,14 +1817,15 @@ function renderTL(sc,log,nm,next){
     });
   }
 
-  renderItems(pending,false);
+  if(pending.length)renderItems(pending,false);else html+='<div class="agenda-empty">No tienes actividades pendientes.</div>';
 
   if(done.length){
-    html+='<div class="tl-sep"><div class="tl-sep-line"></div><div class="tl-sep-lbl">Registrado</div><div class="tl-sep-line"></div></div>';
+    html+='<div class="tl-sep"><div class="tl-sep-line"></div><div class="tl-sep-lbl">Registradas ('+done.length+')</div><div class="tl-sep-line"></div></div>';
     renderItems(done,true);
   }
 
   tl.innerHTML=html;
+  tl.onkeydown=function(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-tlid]')){e.preventDefault();e.target.click();}};
   tl.onclick=function(e){
     var btn=e.target.closest('[data-action]');
     if(btn){
@@ -1867,6 +1834,7 @@ function renderTL(sc,log,nm,next){
       if(act==='start'){
         var item=sc.find(function(it){return it.id===id;});
         if(item&&item.type==='pesas')openSession(item.routine||getPesasDay(),item.id);
+        else if(item&&item.id==='plancha')openPlanchaSession();
         else markStart(id);
       }
       else if(act==='quickdone')markDoneQuick(id);
@@ -1888,6 +1856,7 @@ function renderTL(sc,log,nm,next){
       if(openDetailId&&openDetailId!==tid){
         var prev=document.getElementById('det-'+openDetailId);
         if(prev)prev.classList.remove('open');
+        var prevRow=tl.querySelector('[data-tlid="'+openDetailId+'"]');if(prevRow)prevRow.setAttribute('aria-expanded','false');
       }
       // Toggle el actual — sin re-render, sin scroll jump
       var det=document.getElementById('det-'+tid);
@@ -1895,6 +1864,7 @@ function renderTL(sc,log,nm,next){
         var opening=!det.classList.contains('open');
         det.classList.toggle('open');
         openDetailId=opening?tid:null;
+        row.setAttribute('aria-expanded',String(opening));
       }
     }
   };
