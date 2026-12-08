@@ -740,6 +740,17 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .series-units button{min-width:44px;min-height:38px;border:0;background:#252525;color:#ddd;font:700 15px 'Barlow Condensed',sans-serif;cursor:pointer;}
 .series-units button[aria-pressed="true"]{background:#D0FF00;color:#111;}
 .series-units button:focus-visible{outline:2px solid white;outline-offset:-3px;}
+/* Temporizador de esfuerzo */
+.hold-timer[hidden]{display:none;}
+.hold-timer{background:#1c1c1c;border:1px solid #414141;border-radius:14px;padding:16px;margin-bottom:14px;}
+.hold-heading{display:flex;justify-content:space-between;gap:10px;color:#ddd;font-size:13px;font-weight:600;}
+.hold-clock{font:900 clamp(72px,22vw,112px)/1 'Barlow Condensed',sans-serif;letter-spacing:-3px;text-align:center;color:#D0FF00;margin:10px 0;font-variant-numeric:tabular-nums;}
+.hold-track{height:6px;border-radius:8px;background:#3b3b3b;overflow:hidden;margin-bottom:16px;}
+.hold-track div{height:100%;background:#D0FF00;transition:width .15s linear;}
+.hold-action,.hold-reset{width:100%;min-height:48px;border-radius:10px;font:800 17px 'Barlow Condensed',sans-serif;cursor:pointer;}
+.hold-action{background:#D0FF00;color:#111;border:none;}
+.hold-reset{background:transparent;color:#ddd;border:1px solid #666;margin-top:8px;}
+.hold-reset[hidden]{display:none;}
 </style>
 </head>
 <body>
@@ -817,6 +828,13 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
         <div class="session-ex-reps" id="ex-reps"></div>
         <div class="session-ex-reps-label" id="ex-reps-label"></div>
       </div>
+      <section class="hold-timer" id="hold-timer" hidden aria-label="Temporizador de plancha">
+        <div class="hold-heading"><span id="hold-side"></span><span id="hold-state">Listo</span></div>
+        <div class="hold-clock" id="hold-clock">00:20</div>
+        <div class="hold-track"><div id="hold-fill"></div></div>
+        <button type="button" id="hold-action" class="hold-action">Iniciar temporizador</button>
+        <button type="button" id="hold-reset" class="hold-reset" hidden>Repetir este lado</button>
+      </section>
       <section class="session-log" id="ex-log" hidden aria-label="Registro de la serie">
         <div class="session-log-head"><span class="session-log-title">Tu serie</span><span class="session-log-optional" id="ex-log-status">Opcional</span></div>
         <div class="session-log-prev" id="ex-previous"></div>
@@ -3647,10 +3665,11 @@ function syncSessionRest(){
 function suspendSessionVisibility(){
   releaseSessionWakeLock();
   stopSessionRestTicker(); // conservar fecha límite para cuando regrese
+  stopHoldTicker();
 }
 function resumeSessionVisibility(){
   if(!sessionVisible()||!sessionIsActive())return;
-  syncSessionRest();
+  syncSessionRest();syncHold();
   requestSessionWakeLock();
 }
 document.addEventListener('visibilitychange',function(){
@@ -3802,7 +3821,73 @@ function showSessionPhase(phase){
   });
 }
 
+// Temporizador de esfuerzo independiente del descanso.
+var _hold=null;
+function stopHoldTicker(){if(_hold&&_hold.interval!==null){clearInterval(_hold.interval);_hold.interval=null;}}
+function clearHoldTimer(){
+  stopHoldTicker();_hold=null;
+  document.getElementById('hold-timer').hidden=true;
+  document.getElementById('session-cta').disabled=false;
+  document.getElementById('session-cta-sec').disabled=false;
+}
+function holdText(seconds){return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}
+function renderHold(){
+  if(!_hold)return;
+  var h=_hold,side=h.side;
+  document.getElementById('hold-side').textContent=h.perSide?(side===0?'Lado izquierdo':'Lado derecho'):'Tiempo de plancha';
+  document.getElementById('hold-state').textContent=h.running?'En curso':h.complete?'Tiempo registrado':'Listo';
+  document.getElementById('hold-clock').textContent=holdText(h.remaining);
+  document.getElementById('hold-fill').style.width=(h.remaining/h.target*100)+'%';
+  document.getElementById('hold-action').textContent=h.running?'Terminar antes':h.complete?(h.perSide&&side===0?'Preparar lado derecho':'Volver a cronometrar'):'Iniciar temporizador';
+  document.getElementById('hold-reset').hidden=h.running||!h.complete||!h.perSide||side!==0;
+  document.getElementById('session-cta').disabled=h.running;
+  document.getElementById('session-cta-sec').disabled=h.running;
+}
+function finishHold(early){
+  var h=_hold;if(!h||!h.running)return;
+  var elapsed=Math.min(h.target,Math.max(0,Math.floor((Date.now()-h.started)/1000)));
+  if(!early)elapsed=h.target;
+  stopHoldTicker();h.running=false;h.complete=true;h.remaining=h.target-elapsed;
+  document.getElementById(h.side===0?'ex-actual':'ex-other').value=String(elapsed);
+  document.getElementById('ex-log-status').textContent='Tiempo medido';
+  renderHold();
+  if(!early&&navigator.vibrate)navigator.vibrate([100,70,100]);
+}
+function syncHold(){
+  if(!_hold||!_hold.running||!sessionIsActive()||!sessionVisible())return;
+  var h=_hold;h.remaining=Math.max(0,Math.ceil((h.deadline-Date.now())/1000));
+  if(h.remaining===0){finishHold(false);return;}
+  renderHold();
+  if(h.interval===null)h.interval=setInterval(syncHold,100);
+}
+function resetHoldSide(side){
+  var h=_hold;if(!h||h.running)return;
+  h.side=side;h.remaining=h.target;h.complete=false;renderHold();
+}
+function setupHoldTimer(step){
+  var match=String(step.ex.reps).match(/(\d+)\s*seg/i);
+  if(!match||!Number(match[1]))return;
+  var target=Number(match[1]);
+  _hold={target:target,remaining:target,perSide:workoutShape(step.ex).side,side:0,started:0,deadline:0,running:false,complete:false,interval:null,used:false};
+  document.getElementById('hold-timer').hidden=false;
+  document.getElementById('hold-action').onclick=function(){
+    var h=_hold;if(!h)return;
+    if(h.running){finishHold(Date.now()<h.deadline);return;}
+    if(h.complete){resetHoldSide(h.perSide&&h.side===0?1:h.side);return;}
+    if(!h.used){
+      document.getElementById('ex-actual').value='';
+      document.getElementById('ex-other').value='';
+      h.used=true;
+    }
+    document.getElementById(h.side===0?'ex-actual':'ex-other').value='';
+    h.started=Date.now();h.deadline=h.started+h.target*1000;h.running=true;
+    renderHold();syncHold();
+  };
+  document.getElementById('hold-reset').onclick=function(){if(_hold)resetHoldSide(_hold.side);};
+  renderHold();
+}
 function advanceSession(){
+  if(_hold&&_hold.running)return;
   if(_sess.step===-1){
     // Ir al primer paso
     _sess.step=0;
@@ -3833,7 +3918,7 @@ function advanceSession(){
 }
 
 function renderSessionStep(){
-  clearSessionRest();
+  clearHoldTimer();clearSessionRest();
   var step=_sess.exercises[_sess.step];
   if(!step){finishSession();return;}
 
@@ -3870,6 +3955,7 @@ function renderSessionStep(){
     document.getElementById('ex-reps-label').textContent=String(step.ex.reps).indexOf('seg')>=0?'objetivo de tiempo':'reps objetivo';
     document.getElementById('ex-desc').textContent=step.ex.desc;
     showWorkoutFields(step);
+    setupHoldTimer(step);
     document.getElementById('session-counter').textContent=_sess.seriesDone+' / '+_sess.totalSeries;
     var nextS=_sess.exercises[_sess.step+1];
     document.getElementById('ex-next').textContent=nextS?(nextS.type==='rest'?'Después: '+nextS.restSec+' seg descanso':'Siguiente: '+nextS.ex.name):'Último paso';
@@ -3962,7 +4048,7 @@ function saveSessionFeedback(){
 }
 
 function closeSession(){
-  clearSessionRest();
+  clearHoldTimer();clearSessionRest();
   hideWorkoutFields();
   document.getElementById('session-screen').classList.remove('active');
   releaseSessionWakeLock();
