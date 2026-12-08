@@ -689,6 +689,49 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .nbtn{min-height:48px;font-size:11px;letter-spacing:.02em;}
 .hero-cta-sec{min-height:44px;color:rgba(255,255,255,.78);}
 .day-tool:focus-visible,.tl-row:focus-visible,.td-btn:focus-visible,.nbtn:focus-visible{outline:2px solid var(--c-orange);outline-offset:-2px;}
+/* Entrenamiento: foco en la serie, técnica bajo demanda y controles táctiles */
+.session-screen{background:#111;color:#fff;--c-bg:#fff;--c-text3:#a6a6a6;--c-text2:#c6c6c6;--c-border:#353535;}
+.session-hdr{padding:12px 20px;gap:6px;border-bottom:1px solid #292929;}
+.session-exit{min-height:44px;font-size:13px;color:#ddd;}
+.session-counter{font-size:14px;color:#eee;white-space:nowrap;}
+.session-progress-wrap{height:5px;background:#383838;}
+.session-main{padding:20px;}
+.session-main>.session-exercise.active{margin:0;}
+.session-ex-label{font-size:12px;color:#aaa;opacity:1;letter-spacing:.12em;}
+.session-ex-name{font-size:clamp(32px,9vw,48px);margin:6px 0 14px;}
+.session-ex-series{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;opacity:1;font-size:19px;margin-bottom:14px;}
+.series-dots{display:flex;gap:5px;}.series-dots i{display:block;width:24px;height:5px;border-radius:6px;background:#444;}.series-dots i.done{background:#b4d500;}.series-dots i.current{background:#D0FF00;}
+.session-target{padding:13px 14px;background:#202020;border-radius:12px;align-items:center;margin-bottom:14px;gap:10px;}
+.session-ex-reps{font-size:38px;letter-spacing:-1px;color:#D0FF00;}
+.session-ex-reps-label{font-size:13px;color:#eee;opacity:1;}
+.session-log{background:#1c1c1c;border:1px solid #3b3b3b;padding:14px;margin-bottom:14px;}
+.session-log-title{font-size:20px;}.session-log-optional{font-size:12px;color:#bbb;opacity:1;}
+.session-log-prev{font-size:12px;color:#ccc;opacity:1;margin:0 0 14px;}
+.session-log-fields{grid-template-columns:1fr;gap:12px;}
+.session-log-fields label{font-size:13px;gap:7px;}
+.series-stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px;}
+.series-stepper button{min-height:46px;border:1px solid #555;border-radius:9px;background:#2d2d2d;color:#fff;font:500 24px/1 system-ui;cursor:pointer;}
+.session-log-fields input{text-align:center;min-height:46px;font-size:24px;border:1px solid #555;color:#fff;background:#161616;appearance:textfield;}
+.session-log-fields input::-webkit-inner-spin-button,.session-log-fields input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+.session-log-unit{font-size:12px;color:#bbb;opacity:1;}
+.session-log-use{min-height:40px;font-size:13px;border-color:#666;color:#ddd;}
+.session-technique{border:1px solid #3b3b3b;border-radius:12px;padding:0 12px;margin-bottom:12px;color:#ddd;}
+.session-technique summary{padding:13px 0;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;}
+.session-technique .session-ex-desc{font-size:14px;line-height:1.5;color:#ddd;opacity:1;margin:0 0 12px;}
+.session-technique .session-demo{margin:0 0 12px;}
+.session-next-hint{font-size:13px;color:#bbb;opacity:1;margin-top:0;padding-top:0;}
+.session-rest-timer{font-size:clamp(88px,24vw,130px);color:#D0FF00;letter-spacing:-5px;font-variant-numeric:tabular-nums;}
+.session-rest-label{font-size:14px;color:#ddd;}.session-rest-next{font-size:16px;color:#eee;margin:16px 0 24px;}
+.session-rest-track{height:7px;width:min(260px,80%);background:#363636;border-radius:10px;overflow:hidden;}
+.session-rest-track div{height:100%;background:#D0FF00;transition:width .25s linear;}
+.session-rest-add{background:#222;color:#fff;border:1px solid #666;border-radius:9px;min-height:48px;padding:10px 22px;font:700 16px 'Barlow Condensed',sans-serif;cursor:pointer;}
+.session-footer{background:#111;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #292929;}
+.session-cta,[data-theme="light"] .session-cta{background:#D0FF00!important;color:#111!important;min-height:56px;font-size:18px;font-style:normal;}
+.session-cta-sec{color:#ccc;font-size:13px;min-height:44px;padding:8px;}
+.session-ov-sub,.session-ov-detail,.session-next-hint,.session-done-sub{color:#ccc;}
+.session-ov-name{font-size:18px;}.session-ov-detail{font-size:14px;}.session-ov-item{min-height:48px;}
+.session-done-big{color:#D0FF00;}.session-feedback-opt{border-color:#666;color:#eee;}
+.session-feedback-opt.sel,[data-theme="light"] .session-feedback-opt.sel{background:#D0FF00;color:#111;border-color:#D0FF00;}
 </style>
 </head>
 <body>
@@ -762,29 +805,32 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
       <div class="session-ex-label" id="ex-label"></div>
       <div class="session-ex-name" id="ex-name"></div>
       <div class="session-ex-series" id="ex-series"></div>
+      <div class="session-target">
+        <div class="session-ex-reps" id="ex-reps"></div>
+        <div class="session-ex-reps-label" id="ex-reps-label"></div>
+      </div>
+      <section class="session-log" id="ex-log" hidden aria-label="Registro de la serie">
+        <div class="session-log-head"><span class="session-log-title">Tu serie</span><span class="session-log-optional" id="ex-log-status">Opcional</span></div>
+        <div class="session-log-prev" id="ex-previous"></div>
+        <div class="session-log-fields">
+          <label id="ex-weight-wrap">Peso (kg)<div class="series-stepper"><button type="button" data-series-field="ex-weight" data-delta="-0.5" aria-label="Reducir valor">−</button><input id="ex-weight" type="number" inputmode="decimal" min="0" step="any" placeholder="—" autocomplete="off"><button type="button" data-series-field="ex-weight" data-delta="0.5" aria-label="Aumentar valor">+</button></div></label>
+          <label><span id="ex-actual-label">Reps reales</span><div class="series-stepper"><button type="button" data-series-field="ex-actual" data-delta="-1" aria-label="Reducir valor">−</button><input id="ex-actual" type="number" inputmode="numeric" min="0" step="1" placeholder="—" autocomplete="off"><button type="button" data-series-field="ex-actual" data-delta="1" aria-label="Aumentar valor">+</button></div></label>
+          <label id="ex-other-wrap" hidden><span id="ex-other-label">Derecha</span><div class="series-stepper"><button type="button" data-series-field="ex-other" data-delta="-1" aria-label="Reducir valor">−</button><input id="ex-other" type="number" inputmode="numeric" min="0" step="1" placeholder="—" autocomplete="off"><button type="button" data-series-field="ex-other" data-delta="1" aria-label="Aumentar valor">+</button></div></label>
+        </div>
+        <div class="session-log-unit" id="ex-weight-unit"></div>
+        <button class="session-log-use" id="ex-use-previous" type="button" hidden>Usar registro anterior</button>
+        <div class="session-log-error" id="ex-log-error" role="status"></div>
+      </section>
+      <details class="session-technique" id="ex-technique">
+        <summary>Ver técnica y demostración</summary>
+        <div class="session-ex-desc" id="ex-desc"></div>
       <figure class="session-demo" id="ex-demo" hidden>
         <video id="ex-video" muted loop playsinline preload="none" controls aria-label="Demostración del ejercicio"></video>
         <button type="button" class="session-demo-play" id="ex-demo-play" hidden>▶ Ver demostración</button>
         <iframe id="ex-demo-frame" title="Demostración del ejercicio" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe>
         <figcaption class="session-demo-caption"><span id="ex-demo-credit">Demostración · Workout Free Videos (CC0)</span><a class="session-demo-link" id="ex-demo-link" target="_blank" rel="noopener noreferrer" hidden>Ver en YouTube ↗</a></figcaption>
       </figure>
-      <div class="session-target">
-        <div class="session-ex-reps" id="ex-reps"></div>
-        <div class="session-ex-reps-label" id="ex-reps-label"></div>
-      </div>
-      <div class="session-ex-desc" id="ex-desc"></div>
-      <section class="session-log" id="ex-log" hidden aria-label="Registro de la serie">
-        <div class="session-log-head"><span class="session-log-title">Tu serie</span><span class="session-log-optional">Opcional</span></div>
-        <div class="session-log-fields">
-          <label id="ex-weight-wrap">Peso (kg)<input id="ex-weight" type="number" inputmode="decimal" min="0" step="any" placeholder="—" autocomplete="off"></label>
-          <label><span id="ex-actual-label">Reps reales</span><input id="ex-actual" type="number" inputmode="numeric" min="0" step="1" placeholder="—" autocomplete="off"></label>
-          <label id="ex-other-wrap" hidden><span id="ex-other-label">Derecha</span><input id="ex-other" type="number" inputmode="numeric" min="0" step="1" placeholder="—" autocomplete="off"></label>
-        </div>
-        <div class="session-log-unit" id="ex-weight-unit"></div>
-        <div class="session-log-prev" id="ex-previous"></div>
-        <button class="session-log-use" id="ex-use-previous" type="button" hidden>Usar registro anterior</button>
-        <div class="session-log-error" id="ex-log-error" role="status"></div>
-      </section>
+      </details>
       <div class="session-next-hint" id="ex-next"></div>
     </div>
 
@@ -792,7 +838,9 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
     <div class="session-rest" id="session-rest">
       <div class="session-rest-label">Descansa</div>
       <div class="session-rest-timer" id="rest-timer">60</div>
+      <div class="session-rest-track"><div id="rest-fill"></div></div>
       <div class="session-rest-next" id="rest-next"></div>
+      <button type="button" id="rest-add" class="session-rest-add">+15 segundos</button>
     </div>
 
     <!-- Fin de sesión -->
@@ -800,7 +848,7 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
       <div class="session-done-big">Sesión<br>completa.</div>
       <div class="session-done-sub" id="done-sub"></div>
       <div class="session-done-stats" id="done-stats"></div>
-      <div class="session-feedback-label">¿Cómo estuvo?</div>
+      <div class="session-feedback-label">¿Cómo estuvo? · Opcional</div>
       <div class="session-feedback-opts">
         <div class="session-feedback-opt" data-fb="dificil" onclick="selectFeedback(this)">😤<br>Muy difícil</div>
         <div class="session-feedback-opt" data-fb="bien" onclick="selectFeedback(this)">💪<br>Bien</div>
@@ -3429,12 +3477,14 @@ function setWorkoutVideo(ex){
 }
 function hideWorkoutFields(){
   document.getElementById('ex-log').hidden=true;
+  var technique=document.getElementById('ex-technique');technique.ontoggle=null;technique.open=false;
   setWorkoutVideo(null);
 }
 function showWorkoutFields(step){
   var shape=workoutShape(step.ex),previous=workoutPrevious(step),recent=workoutRecentSet(step);
   var input=document.getElementById('ex-weight'),actual=document.getElementById('ex-actual'),other=document.getElementById('ex-other');
   input.value='';actual.value='';other.value='';
+  var status=document.getElementById('ex-log-status');status.textContent='Opcional';
   document.getElementById('ex-log').hidden=false;
   document.getElementById('ex-weight-wrap').hidden=!shape.weighted;
   document.getElementById('ex-other-wrap').hidden=!shape.side;
@@ -3444,13 +3494,31 @@ function showWorkoutFields(step){
   document.getElementById('ex-previous').textContent=previous?'Registro anterior · '+previous.workout.date+' · '+formatWorkoutSet(previous.record):'Sin registro anterior de este ejercicio.';
   document.getElementById('ex-log-error').textContent='';
   var use=document.getElementById('ex-use-previous'),source=recent||(previous&&previous.record);
-  use.hidden=!source;use.textContent=recent?'Repetir serie anterior':'Usar registro anterior';
-  use.onclick=function(){
+  function fillPrevious(){
+    if(!source)return;
     input.value=shape.weighted&&actualValue(source.weightKg)?source.weightKg:'';
     actual.value=actualValue(source.actual)?source.actual:'';
     other.value=shape.side&&actualValue(source.other)?source.other:'';
+    status.textContent='Valores sugeridos';
+  }
+  use.hidden=!source;use.textContent='Restaurar sugerencia';
+  use.onclick=fillPrevious;
+  if(source)fillPrevious();
+  var fields=[input,actual,other];
+  fields.forEach(function(el){el.oninput=function(){status.textContent='Valores editados';};});
+  document.querySelectorAll('[data-series-field]').forEach(function(btn){
+    btn.onclick=function(){
+      var el=document.getElementById(btn.dataset.seriesField),delta=Number(btn.dataset.delta);
+      var n=el.value===''?0:Number(el.value);if(!Number.isFinite(n))n=0;
+      el.value=String(Math.max(0,Math.round((n+delta)*100)/100));status.textContent='Valores editados';
+    };
+  });
+  document.getElementById('ex-technique').open=false;
+  setWorkoutVideo(null);
+  var technique=document.getElementById('ex-technique');
+  technique.ontoggle=function(){
+    if(technique.open)setWorkoutVideo(step.ex);else setWorkoutVideo(null);
   };
-  setWorkoutVideo(step.ex);
 }
 function readWorkoutNumber(id,integer){
   var el=document.getElementById(id);
@@ -3536,7 +3604,8 @@ function syncSessionRest(){
   if(!step||step.type!=='rest'){clearSessionRest();return;}
   var remaining=Math.max(0,Math.ceil((_sess.restDeadline-Date.now())/1000));
   _sess.restRemaining=remaining;
-  document.getElementById('rest-timer').textContent=remaining;
+  document.getElementById('rest-timer').textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+  document.getElementById('rest-fill').style.width=Math.min(100,remaining/Math.max(1,_sess.restTotal||step.restSec)*100)+'%';
   if(remaining===0){
     clearSessionRest();
     if(navigator.vibrate)navigator.vibrate([50,30,80]);
@@ -3741,7 +3810,7 @@ function renderSessionStep(){
 
   document.getElementById('session-main').scrollTop=0;
   // Progreso
-  var pct=Math.round((_sess.step/_sess.exercises.length)*100);
+  var pct=_sess.totalSeries?Math.round(_sess.seriesDone/_sess.totalSeries*100):0;
   document.getElementById('session-bar').style.width=pct+'%';
 
   if(step.type==='warm'){
@@ -3749,6 +3818,7 @@ function renderSessionStep(){
     showSessionPhase('exercise');
     document.getElementById('ex-label').textContent='Calentamiento';
     document.getElementById('ex-name').textContent=step.ex.name;
+    document.getElementById('ex-technique').open=true;
     document.getElementById('ex-series').textContent='';
     document.getElementById('ex-reps').textContent='2 min';
     document.getElementById('ex-reps-label').textContent='';
@@ -3762,9 +3832,11 @@ function renderSessionStep(){
   } else if(step.type==='exercise'){
     showSessionPhase('exercise');
     var isLast=step.serie===step.totalSeries;
-    document.getElementById('ex-label').textContent='Ejercicio '+(step.ei+1)+' de '+_sess.exerciseCount;
+    var exerciseCount=_sess.exercises.filter(function(st){return st.type==='exercise'&&st.serie===1;}).length;
+    var exerciseIndex=_sess.exercises.slice(0,_sess.step+1).filter(function(st){return st.type==='exercise'&&st.serie===1;}).length;
+    document.getElementById('ex-label').textContent='Ejercicio '+exerciseIndex+' de '+exerciseCount;
     document.getElementById('ex-name').textContent=step.ex.name;
-    document.getElementById('ex-series').textContent='Serie '+step.serie+' de '+step.totalSeries;
+    document.getElementById('ex-series').innerHTML='Serie '+step.serie+' de '+step.totalSeries+'<span class="series-dots" aria-hidden="true">'+Array.from({length:step.totalSeries},function(_,i){return '<i class="'+(i+1<step.serie?'done':i+1===step.serie?'current':'')+'"></i>';}).join('')+'</span>';
     document.getElementById('ex-reps').textContent=step.ex.reps;
     document.getElementById('ex-reps-label').textContent=String(step.ex.reps).indexOf('seg')>=0?'objetivo de tiempo':'reps objetivo';
     document.getElementById('ex-desc').textContent=step.ex.desc;
@@ -3772,17 +3844,21 @@ function renderSessionStep(){
     document.getElementById('session-counter').textContent=_sess.seriesDone+' / '+_sess.totalSeries;
     var nextS=_sess.exercises[_sess.step+1];
     document.getElementById('ex-next').textContent=nextS?(nextS.type==='rest'?'Después: '+nextS.restSec+' seg descanso':'Siguiente: '+nextS.ex.name):'Último paso';
-    document.getElementById('session-cta').textContent=isLast&&step.ei===_sess.exerciseCount-1?'Terminar sesión':'Serie completada ✓';
-    document.getElementById('session-cta-sec').style.display='none';
+    document.getElementById('session-cta').textContent=isLast&&step.ei===_sess.exerciseCount-1?'Confirmar y terminar':'Confirmar serie ✓';
+    var sec=document.getElementById('session-cta-sec');sec.style.display='block';sec.textContent='Completar sin registrar valores';sec.onclick=function(){['ex-weight','ex-actual','ex-other'].forEach(function(id){document.getElementById(id).value='';});advanceSession();};
 
   } else if(step.type==='rest'){
     hideWorkoutFields();
     showSessionPhase('rest');
-    _sess.restRemaining=step.restSec;
+    _sess.restRemaining=step.restSec;_sess.restTotal=step.restSec;
     _sess.restDeadline=Date.now()+step.restSec*1000;
-    document.getElementById('rest-timer').textContent=step.restSec;
-    document.getElementById('rest-next').textContent=step.next?'Siguiente: '+step.next.name:'';
-    document.getElementById('session-cta').textContent='Saltar descanso';
+    document.getElementById('rest-timer').textContent=Math.floor(step.restSec/60)+':'+String(step.restSec%60).padStart(2,'0');
+    document.getElementById('rest-fill').style.width='100%';
+    var upcoming=_sess.exercises[_sess.step+1];
+    document.getElementById('rest-next').textContent=upcoming&&upcoming.ex?'Siguiente: '+upcoming.ex.name+(upcoming.serie?' · Serie '+upcoming.serie+' de '+upcoming.totalSeries:''):'';
+    document.getElementById('rest-add').onclick=function(){if(_sess.restDeadline){_sess.restDeadline+=15000;_sess.restTotal+=15;syncSessionRest();}};
+    document.getElementById('session-counter').textContent=_sess.seriesDone+' / '+_sess.totalSeries;
+    document.getElementById('session-cta').textContent='Continuar ahora';
     document.getElementById('session-cta-sec').style.display='none';
 
     syncSessionRest();
@@ -3812,7 +3888,7 @@ function finishSession(){
   document.getElementById('session-counter').textContent='✓';
   document.getElementById('session-cta').textContent='Cerrar';
   document.querySelectorAll('.session-feedback-opt').forEach(function(el){el.classList.remove('sel');});
-  document.getElementById('session-cta').disabled=true; // habilitar al seleccionar feedback
+  document.getElementById('session-cta').disabled=false; // la valoración es opcional
   document.getElementById('session-cta').onclick=function(){
     this.disabled=true;saveSessionFeedback();
     closeSession();
