@@ -3491,7 +3491,7 @@ function readWorkoutWeight(input,unit){var value=readWorkoutNumber('ex-weight',f
 function progressionBase(ex){
   var nums=String(ex.reps).match(/\d+/g)||[],low=Number(nums[0])||0;
   var shape=workoutShape(ex),range=nums.length>1&&String(ex.reps).indexOf('-')>=0;
-  return {low:low,high:shape.timed?Math.max(low,60):shape.weighted?(range?Number(nums[1]):low+2):Math.max(low,20),shape:shape};
+  return {low:low,high:shape.timed?Math.max(low,60):shape.weighted?(range?Number(nums[1]):low+2):Math.max(low,20),shape:shape,range:range};
 }
 function progressionSessions(ex,history,routine,activityId){
   var base=progressionBase(ex),shape=base.shape,days={};
@@ -3511,7 +3511,7 @@ function progressionSessions(ex,history,routine,activityId){
 }
 function progressionDecision(ex,history,routine,activityId,unit){
   var base=progressionBase(ex),shape=base.shape,records=progressionSessions(ex,history,routine,activityId),last=records[0],older=records[1];
-  var goal=last&&last.valid?last.goal:base.low,plan={goal:goal,proposal:null,choice:null,weightKg:null};
+  var goal=last?last.goal:base.low,plan={goal:goal,proposal:null,choice:null,weightKg:null};
   if(!last||!older||!last.valid||!older.valid||last.goal!==older.goal)return plan;
   if(['bien','facil'].indexOf(last.feedback)<0||['bien','facil'].indexOf(older.feedback)<0||last.minimum<goal||older.minimum<goal)return plan;
   if(shape.weighted&&(last.kg===null||older.kg===null||Math.abs(last.kg-older.kg)>0.00001))return plan;
@@ -3519,11 +3519,13 @@ function progressionDecision(ex,history,routine,activityId,unit){
     plan.proposal={kind:'time',goal:Math.min(base.high,goal+5),from:goal};return plan;
   }
   if(!shape.timed&&goal<base.high){
-    plan.proposal={kind:'reps',goal:Math.min(base.high,goal+1),from:goal};return plan;
+    var achieved=Math.min(base.high,last.minimum,older.minimum);
+    if(achieved<base.high){plan.proposal={kind:'reps',goal:Math.min(base.high,achieved+1),from:achieved};return plan;}
+    if(!shape.weighted){plan.proposal={kind:'reps',goal:base.high,from:goal};return plan;}
   }
   if(shape.weighted&&last.kg>0&&last.feedback==='facil'&&older.feedback==='facil'){
     var current=weightFromKg(last.kg,unit),increment=unit==='lb'?1:0.5;
-    if(increment/current<=0.1000001&&increment/current>=0.0199999&&last.minimum>=goal&&older.minimum>=goal)
+    if(increment/current<=0.1000001&&increment/current>=0.0199999&&last.minimum>=base.high&&older.minimum>=base.high)
       plan.proposal={kind:'weight',goal:base.low,from:goal,kg:weightToKg(current+increment,unit),oldKg:last.kg};
   }
   return plan;
@@ -3534,6 +3536,8 @@ function sessionProgressPlan(step){
 }
 function progressTargetText(step){
   var p=sessionProgressPlan(step),shape=workoutShape(step.ex);
+  var base=progressionBase(step.ex);
+  if(base.range&&p.goal===base.low&&p.choice!=='accepted')return step.ex.reps;
   return p.goal+(shape.timed?' seg':'')+(shape.side?' c/lado':'');
 }
 function updateProgressTarget(step){
@@ -3548,7 +3552,7 @@ function showProgressSuggestion(step,refreshFields){
     document.getElementById('progress-title').textContent=proposal.kind==='weight'?displayWeight(proposal.oldKg,unit)+' → '+displayWeight(proposal.kg,unit)+' '+unit:proposal.from+' → '+proposal.goal+(proposal.kind==='time'?' segundos':' reps');
   }
   render();box._refresh=render;
-  document.getElementById('progress-reason').textContent=proposal.kind==='weight'?'Dos sesiones completas con la misma carga y valoración fácil. Prueba solo si tienes una carga adecuada y conservas la técnica.':'Cumpliste el objetivo en todas las series de dos sesiones bien toleradas. Prueba solo si te sientes cómodo.';
+  document.getElementById('progress-reason').textContent=proposal.kind==='weight'?'Dos sesiones completas en el máximo de repeticiones, con la misma carga y valoración fácil. Prueba solo si tienes una carga adecuada y conservas la técnica.':'Cumpliste el objetivo en todas las series de dos sesiones bien toleradas. Prueba solo si te sientes cómodo.';
   document.getElementById('progress-accept').onclick=function(){
     if(_hold&&(_hold.running||_hold.used))return;
     p.choice='accepted';p.goal=proposal.goal;p.weightKg=proposal.kind==='weight'?proposal.kg:null;
