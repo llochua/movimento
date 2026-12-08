@@ -600,6 +600,10 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 [data-theme="light"] .td-inner.td-cardio,
 [data-theme="light"] .td-inner.td-fijo{--td-accent:var(--c-text);}
 [data-theme="light"] .td-inner.td-pausa{--td-accent:#bbb;}
+/* Fase 0.1: evitar que textos largos invadan el botón o la columna vecina. */
+.train-today-left,.train-today-info,.tl-body{min-width:0;}
+.train-today-type,.tl-name,.tl-sub{overflow-wrap:anywhere;}
+.train-today-change{flex-shrink:0;}
 </style>
 </head>
 <body>
@@ -1244,8 +1248,9 @@ function buildSchedule(){
       var ct=getTrainTime('cardio',defH2*60);
       items.push({id:'cardio',t:ct,name:co.name,desc:co.shortDesc||co.name+' · cardio',plan:co.desc,type:'cardio',removable:false});
     }
-    // Extras
-    getExtraIds().forEach(function(eid){
+  }
+  // Extras independientes de la confirmación del entrenamiento principal.
+  getExtraIds().forEach(function(eid){
       var co2=CARDIO[eid];
       if(co2){
         var et=getExtraTime(eid,13*60);
@@ -1261,7 +1266,6 @@ function buildSchedule(){
         items.push({id:'extra_rueda',t:et3,name:'Rueda abdominal',desc:'Extra · core',img:BASE+'rueda.jpg',steps:['3×10 repeticiones — lento y controlado','Espalda recta en todo momento'],type:'fijo',removable:true,extraId:'rueda'});
       }
     });
-  }
 
   // Caminata post-comida — solo martes y jueves (días de oficina)
   // Hora flotante: se guarda en localStorage si el usuario la ajusta, default 15:30
@@ -1279,7 +1283,7 @@ function buildSchedule(){
   // Plancha — solo en días de cardio, 30 min después del cardio
   if(!noPausas){
     if(type==='cardio'){
-      var ct2=getTrainTime('cardio',defH2*60);
+      var ct2=getTrainTime('cardio',(getSettings().cardioDefaultH||9)*60);
       var planchaT=ct2+30;
       items.push({id:'plancha',t:planchaT,img:PLANCHA.img,name:PLANCHA.name,desc:PLANCHA.desc,steps:PLANCHA.steps,type:'fijo',isFixed:true});
     }
@@ -1287,7 +1291,7 @@ function buildSchedule(){
     // Día C de pesas: sin plancha, piernas ya es suficiente
   }
 
-  items.sort(function(a,b){return a.t-b.t;});
+  items.sort(function(a,b){return a.t-b.t||activityPriority(a)-activityPriority(b);});
   return items;
 }
 
@@ -1307,81 +1311,54 @@ function calcStreak(){
 }
 
 // ── ACTIONS ───────────────────────────────────────────────────────────
-// ── RENDER PARCIAL ────────────────────────────────────────────────────
-// Actualiza solo el timeline sin tocar hero ni train-today.
-// Usar cuando una acción no cambia el estado del hero (start, skip, undo en pausa).
-function renderOnlyTL(){
-  var sc=buildSchedule();
-  var log=getLog();
-  var nm=nowM();
-  renderTL(sc,log,nm);
+// ── Estado compartido de agenda (Fase 0.1) ────────────────────────────
+function activityPriority(item){
+  return item.id==='pesas'||item.id==='cardio'?0:item.type==='pausa'?2:1;
 }
-
-// Determina si una acción afecta el nextItem del hero (requiere re-render del hero).
-// Una pausa o plancha puede ser el nextItem — cuando se completa, el hero debe
-// avanzar al siguiente. Por eso chequeamos si id === nextItem actual, no solo si es pesas/cardio.
-function _affectsHero(id){
-  var sc=buildSchedule();
-  var log=getLog();
-  var nm=nowM();
-  // Calcular nextItem actual
-  var nextItem=null;
-  for(var i=0;i<sc.length;i++){
-    var it=sc[i];var il=log[it.id]||{};
-    if(!il.done&&!il.skip&&(it.t>=nm||(nm-it.t<=90))){nextItem=it;break;}
-  }
-  // Afecta hero si: es la actividad principal del día O es el nextItem actual
-  var type=baseDayType();
-  var isMain=id===type||id==='pesas'||id==='cardio';
-  var isNext=nextItem&&nextItem.id===id;
-  return isMain||isNext;
+function nextActivity(sc,log,nm){
+  var pending=sc.filter(function(it){var l=log[it.id]||{};return !l.done&&!l.skip;});
+  // Una actividad iniciada permanece disponible aunque se exceda la ventana.
+  return pending.find(function(it){return (log[it.id]||{}).start;})||
+    pending.find(function(it){return it.t>=nm-90;})||null;
 }
-
+function dayState(){
+  var sc=buildSchedule(),log=getLog(),nm=nowM(),next=nextActivity(sc,log,nm);
+  return {date:todayKey(),type:baseDayType(),special:getSpecial(),sc:sc,log:log,nm:nm,next:next};
+}
+function refreshAfterExtraChange(){renderHoy();}
+function renderOnlyTL(){renderHoy();}
+function actionTime(){var nm=nowM();return pad(Math.floor(nm/60))+':'+pad(nm%60);}
 function markStart(id){
-  var nm=nowM();
-  var sc=buildSchedule();
-  var item=sc.find(function(i){return i.id===id;});
-  if(!item||item.t>nm)return;
+  var state=dayState(),item=state.sc.find(function(i){return i.id===id;});
+  var l=state.log,entry=l[id]||{};
+  if(!item||item.t>state.nm||entry.done||entry.skip||entry.start)return;
   if(navigator.vibrate)navigator.vibrate(30);
-  var l=getLog();if(!l[id])l[id]={};l[id].start=pad(Math.floor(nm/60))+':'+pad(nm%60);saveLog(l);
-  if(_affectsHero(id))renderHero();
-  renderOnlyTL();
+  entry.start=actionTime();l[id]=entry;saveLog(l);
+  renderHoy();
 }
-function markDone(id){
-  var nm=nowM();
-  var l=getLog();if(!l[id])l[id]={};
-  l[id].done=pad(Math.floor(nm/60))+':'+pad(nm%60);
-  saveLog(l);
-  celebrateDone(id);
-  showToast(id);
-  renderHero();
-  renderOnlyTL();
-  // Abrir registro para cardio
-  var sc=buildSchedule();
-  var item=sc.find(function(i){return i.id===id;})||{};
-  if(item.type==='cardio')setTimeout(function(){openReg(id);},400);
+function completeActivity(id,quick){
+  var state=dayState(),item=state.sc.find(function(i){return i.id===id;});
+  var l=state.log,entry=l[id]||{};
+  if(!item||entry.done||entry.skip)return;
+  if(quick&&!entry.start)entry.start=actionTime();
+  entry.done=actionTime();l[id]=entry;saveLog(l);
+  celebrateDone(id);showToast(id);renderHoy();
+  // No abrir un registro de ayer ni de una actividad que se deshizo.
+  if(!quick&&item.type==='cardio')setTimeout(function(){
+    if(todayKey()===state.date&&(getLog()[id]||{}).done)openReg(id);
+  },400);
 }
-function markDoneQuick(id){
-  var nm=nowM();
-  var l=getLog();if(!l[id])l[id]={};
-  if(!l[id].start)l[id].start=pad(Math.floor(nm/60))+':'+pad(nm%60);
-  l[id].done=pad(Math.floor(nm/60))+':'+pad(nm%60);
-  saveLog(l);
-  celebrateDone(id);showToast(id);
-  renderHero();
-  renderOnlyTL();
-}
+function markDone(id){completeActivity(id,false);}
+function markDoneQuick(id){completeActivity(id,true);}
 function undoMark(id){
-  var l=getLog();delete l[id];saveLog(l);
-  if(_affectsHero(id))renderHero();
-  renderOnlyTL();
+  var l=getLog();if(!l[id])return;
+  delete l[id];saveLog(l);renderHoy();
 }
 function skipItem(id){
-  var l=getLog();if(!l[id])l[id]={};
-  l[id].skip=true;l[id].skipped=true;
-  saveLog(l);
-  if(_affectsHero(id))renderHero();
-  renderOnlyTL();
+  var state=dayState(),l=state.log,entry=l[id]||{};
+  if(!state.sc.some(function(it){return it.id===id;})||entry.done||entry.skip)return;
+  delete entry.start;entry.skip=true;entry.skipped=true;l[id]=entry;
+  saveLog(l);renderHoy();
 }
 function celebrateDone(id){
   if(navigator.vibrate)navigator.vibrate([40,30,80]);
@@ -1407,13 +1384,10 @@ function showToast(id){
 // ── RENDER HERO ───────────────────────────────────────────────────────
 // Solo actualiza el bloque hero-wrap y el header stats.
 // No toca train-today ni timeline.
-function renderHero(){
-  var type=baseDayType();
-  var sp=getSpecial();
-  var nm=nowM();
+function renderHero(state){
+  state=state||dayState();
+  var type=state.type,sp=state.special,nm=state.nm,log=state.log;
   var conf=getPlanConf();
-  var sc=buildSchedule();
-  var log=getLog();
   var recovery=getRecovery();
   var sincePl=daysSincePlancha();
 
@@ -1427,14 +1401,13 @@ function renderHero(){
     '<div class="hstat"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span class="hstat-val">'+st.total+'</span><span>este mes</span></div>'+
     '<div class="hprog"><div class="hprog-bar" style="width:'+pct+'%"></div></div>';
 
-  // Next item
-  var nextItem=null;
-  for(var i=0;i<sc.length;i++){
-    var it=sc[i];var il=log[it.id]||{};
-    if(!il.done&&!il.skip&&(it.t>=nm||(nm-it.t<=90))){nextItem=it;break;}
-  }
-
+  var nextItem=state.next;
   var hw=document.getElementById('hero-wrap');
+  // No reconstruir el hero (ni sus imágenes) si solo cambia la cuenta regresiva.
+  var heroKey=JSON.stringify([state.date,type,sp,conf,nextItem,nextItem?log[nextItem.id]||{}:null,
+    nextItem?nextItem.t>nm:false,getCardioChoice(),recovery,sincePl,Object.keys(log).some(function(k){return log[k].done;})]);
+  if(hw._mvKey===heroKey&&hw.innerHTML){updateHeroCountdown(state);return;}
+  hw._mvKey=heroKey;
 
   // ── ENFERMEDAD FUERTE ──
   if(sp==='enfermedad_fuerte'){
@@ -1461,11 +1434,11 @@ function renderHero(){
   }
 
   // ── HERO NORMAL ──
-  var hb=getHeroBg(nextItem.type,getCardioChoice());
+  var hb=getHeroBg(nextItem.type,regModality(nextItem)||getCardioChoice());
   if(nextItem.img)hb=Object.assign({},hb,{img:nextItem.img});
   var il2=log[nextItem.id]||{};
   var diff=nextItem.t-nm;
-  var isFuture=diff>0;
+  var isFuture=diff>0&&!il2.start;
   var whenTxt=isFuture?(diff>=60?'en '+Math.floor(diff/60)+'h'+(diff%60?' '+diff%60+'min':''):'en '+diff+' min'):'ahora';
 
   // Alertas de recuperación
@@ -1500,10 +1473,10 @@ function renderHero(){
     '<div class="hero-overlay"></div>'+
     '<div class="hero-body">'+
       alertsHtml+
-      '<div class="hero-tag"><span class="hero-tag-dot" style="background:'+hb.accent+'"></span>'+whenTxt+'</div>'+
+      '<div class="hero-tag"><span class="hero-tag-dot" style="background:'+hb.accent+'"></span><span id="hero-when">'+whenTxt+'</span></div>'+
       '<div class="hero-time">'+pad(Math.floor(nextItem.t/60))+':'+pad(nextItem.t%60)+'</div>'+
       '<div class="hero-name">'+nextItem.name+'</div>'+
-      '<div class="hero-desc">'+nextItem.desc.replace(/\|/g,'<br>').replace(/\\n/g,'<br>')+'</div>'+
+      '<div class="hero-desc">'+nextItem.desc.replace(/\|/g,'<br>').replace(/\n/g,'<br>')+'</div>'+
       btns+
     '</div>'+
   '</div>';
@@ -1527,40 +1500,38 @@ function renderHero(){
 
 // ── RENDER HOY ────────────────────────────────────────────────────────
 // Full render: hero + train-today + timeline. Solo para cambios de estado mayor.
-function renderHoy(){
-  var type=baseDayType();
-  var sp=getSpecial();
-  var sc=buildSchedule();
-  var log=getLog();
-  var nm=nowM();
-
-  renderHero();
-  renderTrainToday(type);
-
-  // Casos que no tienen timeline
-  if(sp==='enfermedad_fuerte'||
-    (sp&&sp!=='no_laboral_quedo'&&sp!=='no_laboral_salgo')){
-    document.getElementById('tl-wrap').innerHTML='';return;
-  }
-  if(type==='rest'){renderRestBody();return;}
-
-  renderTL(sc,log,nm);
+var _daySnapshot=null;
+var _lastDay='';
+var _lastMinute=-1;
+function updateHeroCountdown(state){
+  var el=document.getElementById('hero-when');if(!el||!state.next)return;
+  var diff=state.next.t-state.nm;
+  el.textContent=diff>0&&!(state.log[state.next.id]||{}).start?(diff>=60?'en '+Math.floor(diff/60)+'h'+(diff%60?' '+diff%60+'min':''):'en '+diff+' min'):'ahora';
+}
+function renderHeaderStatus(state){
+  var d=now(),cl=document.getElementById('clock'),ds=document.getElementById('datestr'),chip=document.getElementById('nchip');
+  if(cl)cl.textContent=pad(d.getHours())+':'+pad(d.getMinutes());
+  if(ds)ds.textContent=DE[d.getDay()]+' '+d.getDate()+' '+ME[d.getMonth()];
+  if(!chip)return;
+  var next=state.next;
+  if(!next){chip.textContent=state.type==='rest'?'descanso':'día cerrado';return;}
+  var diff=next.t-state.nm,entry=state.log[next.id]||{};
+  chip.textContent=entry.start?'en curso':diff<=0?'ahora':(diff>=60?Math.floor(diff/60)+'h ':'')+(diff%60?diff%60+'min — ':'— ')+pad(Math.floor(next.t/60))+':'+pad(next.t%60);
+}
+function renderHoy(state){
+  state=state||dayState();
+  var content=document.getElementById('content'),isHoy=document.getElementById('view-hoy').classList.contains('active');
+  var scroll=content&&isHoy?content.scrollTop:null;
+  var type=state.type,sp=state.special;
+  if(_lastDay&&_lastDay!==state.date)openDetailId=null;
+  _lastDay=state.date;_lastMinute=state.nm;_daySnapshot=state;
+  renderHero(state);renderHeaderStatus(state);renderTrainToday(type,state);
+  if(sp&&sp!=='no_laboral_quedo'&&sp!=='no_laboral_salgo')document.getElementById('tl-wrap').innerHTML='';
+  else if(type==='rest')renderRestBody();
+  else renderTL(state.sc,state.log,state.nm,state.next);
+  if(scroll!==null)content.scrollTop=scroll;
 }
 
-function renderHeroNoPlan(type,hb){
-  return '<div class="hero">'+
-    heroBgHtml(hb)+
-    '<div class="hero-glow"><div style="position:absolute;width:360px;height:360px;border-radius:50%;background:'+hb.glow+';'+hb.gpos+';filter:blur(80px)"></div></div>'+
-    '<div class="hero-overlay"></div>'+
-    '<div class="hero-body">'+
-      '<div class="hero-tag"><span class="hero-tag-dot" style="background:'+hb.accent+'"></span>Sin configurar</div>'+
-      '<div class="hero-time" style="opacity:0.2">--:--</div>'+
-      '<div class="hero-name">'+(type==='pesas'?'Día de pesas':'Día de cardio')+'</div>'+
-      '<div class="hero-desc">Define dónde y a qué hora para empezar.</div>'+
-      '<button class="hero-cta" id="hbtn-cfg" style="background:var(--c-lime);color:#0D0D0D">Configurar día</button>'+
-    '</div>'+
-  '</div>';
-}
 function renderHeroSpecial(title,sub,hb){
   return '<div class="hero">'+
     heroBgHtml(hb)+
@@ -1585,9 +1556,11 @@ function renderHeroRest(){
   '</div>';
 }
 
-function renderTrainToday(type){
+function renderTrainToday(type,state){
   var wrap=document.getElementById('train-today-wrap');
   if(!wrap)return;
+  var sp=state?state.special:getSpecial();
+  if(type==='rest'||(sp&&sp!=='no_laboral_quedo'&&sp!=='no_laboral_salgo')){wrap.innerHTML='';return;}
   var conf=getPlanConf();
 
   if(!conf&&type==='cardio'){
@@ -1647,7 +1620,7 @@ function renderTrainToday(type){
   var extrasStr=extras.length?' + '+extras.map(function(e){return extraNames[e]||e;}).join(', '):'';
 
   // Verificar si la actividad principal ya está hecha
-  var log=getLog();
+  var log=state?state.log:getLog();
   var mainLog=log[type]||{};
   var mainDone=!!mainLog.done;
 
@@ -1656,8 +1629,8 @@ function renderTrainToday(type){
       '<div class="train-today-left">'+
         '<div class="train-today-dot"></div>'+
         '<div class="train-today-info">'+
-          '<div class="train-today-type">'+(mainDone?'✓ ':'')+typeLabel+extrasStr+'</div>'+
-          '<div class="train-today-meta">'+metaStr+'</div>'+
+          '<div class="train-today-type">'+(mainDone?'✓ ':mainLog.skip?'× ':'')+typeLabel+extrasStr+'</div>'+
+          '<div class="train-today-meta">'+metaStr+(mainLog.skip?' · Saltado':mainDone?' · Hecho':'')+'</div>'+
         '</div>'+
       '</div>'+
       '<button class="train-today-change" id="tt-change">'+(mainDone?'Ver':'Cambiar')+'</button>'+
@@ -1675,7 +1648,8 @@ function renderTrainToday(type){
 }
 
 // ── RENDER TIMELINE ───────────────────────────────────────────────────
-function renderTL(sc,log,nm){
+function renderTL(sc,log,nm,next){
+  next=next||nextActivity(sc,log,nm);
   var tl=document.getElementById('tl-wrap');
   if(!sc.length){tl.innerHTML='';return;}
 
@@ -1694,7 +1668,7 @@ function renderTL(sc,log,nm){
     arr.forEach(function(item,idx){
       var il=log[item.id]||{};
       var isDone=!!il.done,isSkip=!!il.skip;
-      var isCurrent=!isDone&&!isSkip&&item.t<=nm&&(nm-item.t<90);
+      var isCurrent=!isDone&&!isSkip&&next&&next.id===item.id&&(item.t<=nm||il.start);
       var isFuture=item.t>nm;
       var isOpen=openDetailId===item.id;
       var isLast=idx===arr.length-1;
@@ -1718,10 +1692,10 @@ function renderTL(sc,log,nm){
 
       // Badge
       var bdgCls=isDone?'tl-bdg bdg-done':isSkip?'tl-bdg bdg-skip':isCurrent?'tl-bdg bdg-done':
-        item.type==='pesas'?'tl-bdg bdg-pesas':item.type==='cardio'?(getCardioChoice()==='cancha'?'tl-bdg bdg-cancha':getCardioChoice()==='gym'?'tl-bdg bdg-gym':'tl-bdg bdg-cardio'):
+        item.type==='pesas'?'tl-bdg bdg-pesas':item.type==='cardio'?(regModality(item)==='cancha'?'tl-bdg bdg-cancha':regModality(item)==='gym'?'tl-bdg bdg-gym':'tl-bdg bdg-cardio'):
         item.type==='caminar'?'tl-bdg bdg-caminar':
         item.type==='fijo'?'tl-bdg bdg-fijo':'tl-bdg bdg-pausa';
-      var bdgTxt=isDone?'✓ hecho':isSkip?'saltado':isCurrent?'¡ahora!':
+      var bdgTxt=isDone?'✓ hecho':isSkip?'saltado':isCurrent?(il.start?'en curso':'¡ahora!'):
         item.type==='pesas'?'pesas':item.type==='cardio'?'cardio':
         item.type==='caminar'?'caminar':
         item.type==='fijo'?'casa':'pausa';
@@ -1788,7 +1762,7 @@ function renderTL(sc,log,nm){
       } else if(isFuture){
         dBtn='<div class="td-avail">Disponible a las '+pad(Math.floor(item.t/60))+':'+pad(item.t%60)+'</div>';
       } else {
-        dBtn='<div class="td-action"><button class="td-btn td-btn-primary" data-action="quickdone" data-id="'+item.id+'" style="background:var(--c-lime);color:#0D0D0D">Lo hice ✓</button></div>';
+        dBtn='<div class="td-action"><button class="td-btn td-btn-primary" data-action="quickdone" data-id="'+item.id+'" style="background:var(--c-lime);color:#0D0D0D">Lo hice ✓</button><button class="td-btn td-btn-secondary" data-action="skip" data-id="'+item.id+'">Saltar</button></div>';
       }
 
       var removeBtn='';
@@ -1826,7 +1800,7 @@ function renderTL(sc,log,nm){
         var eid=btn.getAttribute('data-extraid');
         if(eid)removeExtra(eid);
         openDetailId=null;
-        renderOnlyTL();
+        refreshAfterExtraChange();
       }
       return;
     }
@@ -1852,7 +1826,7 @@ function renderTL(sc,log,nm){
 // ── REST BODY ─────────────────────────────────────────────────────────
 function renderRestBody(){
   var cw=document.getElementById('tl-wrap');
-  var d=now(),wd=d.getDay();
+  var d=now(),wd=d.getDay()||7;
   var days=[{d:'Lun',w:1},{d:'Mar',w:2},{d:'Mié',w:3},{d:'Jue',w:4},{d:'Vie',w:5}];
   var doneCount=0;
   var rows=days.map(function(day){
@@ -1876,8 +1850,11 @@ function renderRestBody(){
 }
 
 // ── SETUP SHEET ───────────────────────────────────────────────────────
+var _setupDraft=null;
 function openSetup(type){
   _setupType=type||baseDayType();
+  var st=getSettings();
+  _setupDraft={day:todayKey(),pesas:getPesasChoice(),cardio:getCardioChoice(),pesasT:getTrainTime('pesas',(st.pesasDefaultH||20)*60),cardioT:getTrainTime('cardio',(st.cardioDefaultH||9)*60)};
   document.getElementById('setup-sheet').classList.add('show');
   renderSetup();
 }
@@ -1886,7 +1863,16 @@ function isMainDone(){
   var type=baseDayType();
   return !!(log[type]||{}).done;
 }
-function closeSetup(){document.getElementById('setup-sheet').classList.remove('show');}
+function closeSetup(){_setupDraft=null;document.getElementById('setup-sheet').classList.remove('show');}
+function saveSetupDraft(type){
+  if(!_setupDraft||_setupDraft.day!==todayKey()||isMainDone())return false;
+  var inp=document.getElementById(type==='pesas'?'su-t':'su-ct');
+  if(!inp||!/^([01]\d|2[0-3]):[0-5]\d$/.test(inp.value)){if(inp)inp.focus();return false;}
+  var p=inp.value.split(':');
+  if(type==='pesas'){setPesasChoice(_setupDraft.pesas);setTrainTime('pesas',+p[0]*60 + +p[1]);}
+  else{if(!_setupDraft.cardio)return false;setCardioChoice(_setupDraft.cardio);setTrainTime('cardio',+p[0]*60 + +p[1]);}
+  setPlanConf(true);return true;
+}
 
 function renderSetup(){
   var type=_setupType;
@@ -1908,11 +1894,11 @@ function renderSetup(){
   var st=getSettings();
 
   if(type==='pesas'){
-    var pc=getPesasChoice();
+    var pc=_setupDraft.pesas;
     var dia=getPesasDay();
     var rv=RUTINA[dia];
     var defH=st.pesasDefaultH||20;
-    var tVal=getTrainTime('pesas',defH*60);
+    var tVal=_setupDraft.pesasT;
     var tStr=pad(Math.floor(tVal/60))+':'+pad(tVal%60);
 
     titleEl.textContent='Día de pesas';titleEl.style.color='var(--c-text)';
@@ -1955,78 +1941,38 @@ function renderSetup(){
 
       (conf?'<button class="sheet-danger" id="su-clear">Quitar plan del día</button>':'');
 
-    document.getElementById('su-casa').onclick=function(){setPesasChoice('casa');renderSetup();};
-    document.getElementById('su-gym').onclick=function(){setPesasChoice('gym');renderSetup();};
-
-    // Extras para pesas
-    var extraGrid=document.getElementById('su-extra-pesas');
-    if(extraGrid){
-      var extras=getExtraIds();
-      var pesasExtras=[
-        {id:'alberca',label:'Alberca',sub:'Nado',sel:'sel-b'},
-        {id:'cancha',label:'Cancha',sub:'Correr',sel:'sel-g'},
-        {id:'gym',label:'Gym',sub:'Remo',sel:'sel-m'},
-        {id:'cuerda',label:'Cuerda',sub:'Saltar',sel:'sel-y'},
-        {id:'rueda',label:'Rueda',sub:'Core',sel:'sel-y'}
-      ];
-      extraGrid.innerHTML=pesasExtras.map(function(opt){
-        var sel=extras.indexOf(opt.id)>=0;
-        return'<div class="sheet-extra-opt'+(sel?' sel-active':'')+'" data-eid="'+opt.id+'">'+opt.label+'<span>'+opt.sub+'</span></div>';
-      }).join('');
-      extraGrid.onclick=function(e){
-        var el=e.target.closest('[data-eid]');
-        if(el){
-          var eid=el.dataset.eid;
-          var cur=getExtraIds();
-          if(cur.indexOf(eid)>=0){
-            // Ya está — quitar
-            removeExtra(eid);
-            renderSetup();
-          } else {
-            // No está — pedir hora primero
-            var optLabels={alberca:'Alberca',cancha:'Cancha',gym:'Gym — Remo',cuerda:'Cuerda',rueda:'Rueda'};
-            var optDefaults={alberca:13,cancha:18,gym:18,cuerda:19,rueda:20};
-            var pendingOpt={id:eid,label:optLabels[eid]||eid,defaultH:optDefaults[eid]||18};
-            closeSetup();
-            // Abrir el picker de hora en el reg-sheet
-            openExtraTimePicker(pendingOpt,'ok');
-            // Al confirmar, re-abrir el setup
-            var origConfirm=window._extraAfterConfirm;
-            window._extraAfterConfirm=function(){
-              addExtra(eid);
-              openSetup(_setupType);
-            };
-          }
-        }
-      };
-    }
+    document.getElementById('su-casa').onclick=function(){if(!locked){_setupDraft.pesas='casa';renderSetup();}};
+    document.getElementById('su-gym').onclick=function(){if(!locked){_setupDraft.pesas='gym';renderSetup();}};
 
     var tFree=document.getElementById('su-t');
-    if(tFree){
+    if(tFree&&locked)tFree.disabled=true;
+    if(tFree&&!locked){
       tFree.onfocus=function(){this.select();};
       tFree.oninput=function(){
         var v=this.value.replace(/[^0-9:]/g,'');
         if(v.length===2&&v.indexOf(':')<0)v+=':';
         this.value=v;
         var p=v.split(':');
-        if(p.length===2){var h=parseInt(p[0])||0,m=parseInt(p[1])||0;if(h<=23&&m<=59)setTrainTime('pesas',h*60+m);}
+        if(p.length===2){var h=parseInt(p[0])||0,m=parseInt(p[1])||0;if(h<=23&&m<=59)_setupDraft.pesasT=h*60+m;}
       };
     }
     var tpBtn=document.getElementById('su-tpick');
-    if(tpBtn)tpBtn.onclick=function(){openTP('pesas',getTrainTime('pesas',defH*60));};
+    if(tpBtn&&locked)tpBtn.disabled=true;
+    if(tpBtn&&!locked)tpBtn.onclick=function(){openTP('pesas',_setupDraft.pesasT);};
     var clrBtn=document.getElementById('su-clear');
-    if(clrBtn)clrBtn.onclick=function(){setPlanConf(false);closeSetup();renderHoy();};
+    if(clrBtn&&locked)clrBtn.disabled=true;
+    if(clrBtn&&!locked)clrBtn.onclick=function(){setPlanConf(false);closeSetup();renderHoy();};
 
     confirmBtn.onclick=function(){
-      setPlanConf(true);closeSetup();renderHoy();showToast('pausa');
+      if(saveSetupDraft('pesas')){closeSetup();renderHoy();showToast('pausa');}
     };
 
   } else {
     // CARDIO
-    var cc=getCardioChoice();
+    var cc=_setupDraft.cardio;
     var co=cc?CARDIO[cc]:null;
     var defH3=st.cardioDefaultH||9;
-    var ctVal=getTrainTime('cardio',defH3*60);
+    var ctVal=_setupDraft.cardioT;
     var ctStr=pad(Math.floor(ctVal/60))+':'+pad(ctVal%60);
 
     titleEl.textContent='Día de cardio';
@@ -2087,32 +2033,34 @@ function renderSetup(){
       lockedBanner.textContent='Ya registraste esta sesión — solo lectura.';
       body.insertBefore(lockedBanner,body.firstChild);
     } else {
-      document.getElementById('su-alb').onclick=function(){setCardioChoice('alberca');renderSetup();};
-      document.getElementById('su-can').onclick=function(){setCardioChoice('cancha');renderSetup();};
-      document.getElementById('su-gym2').onclick=function(){setCardioChoice('gym');renderSetup();};
+      document.getElementById('su-alb').onclick=function(){_setupDraft.cardio='alberca';renderSetup();};
+      document.getElementById('su-can').onclick=function(){_setupDraft.cardio='cancha';renderSetup();};
+      document.getElementById('su-gym2').onclick=function(){_setupDraft.cardio='gym';renderSetup();};
     }
 
     if(cc){
       var ctFree=document.getElementById('su-ct');
-      if(ctFree){
+      if(ctFree&&locked)ctFree.disabled=true;
+      if(ctFree&&!locked){
         ctFree.onfocus=function(){this.select();};
         ctFree.oninput=function(){
           var v=this.value.replace(/[^0-9:]/g,'');
           if(v.length===2&&v.indexOf(':')<0)v+=':';
           this.value=v;
           var p=v.split(':');
-          if(p.length===2){var h=parseInt(p[0])||0,m=parseInt(p[1])||0;if(h<=23&&m<=59)setTrainTime('cardio',h*60+m);}
+          if(p.length===2){var h=parseInt(p[0])||0,m=parseInt(p[1])||0;if(h<=23&&m<=59)_setupDraft.cardioT=h*60+m;}
         };
       }
       var ctpBtn=document.getElementById('su-ctpick');
-      if(ctpBtn)ctpBtn.onclick=function(){openTP('cardio',getTrainTime('cardio',defH3*60));};
+      if(ctpBtn&&locked)ctpBtn.disabled=true;
+      if(ctpBtn&&!locked)ctpBtn.onclick=function(){openTP('cardio',_setupDraft.cardioT);};
     }
     var clrC=document.getElementById('su-clearc');
-    if(clrC)clrC.onclick=function(){setPlanConf(false);setCardioChoice('');closeSetup();renderHoy();};
+    if(clrC&&locked)clrC.disabled=true;
+    if(clrC&&!locked)clrC.onclick=function(){setPlanConf(false);setCardioChoice('');closeSetup();renderHoy();};
 
     confirmBtn.onclick=function(){
-      if(!getCardioChoice())return;
-      setPlanConf(true);closeSetup();renderHoy();
+      if(saveSetupDraft('cardio')){closeSetup();renderHoy();}
     };
   }
 }
@@ -2226,7 +2174,7 @@ function openExtraSheet(){
     (function(o,isA,cp,blocked){
       card.onclick=function(){
         if(blocked)return; // bloqueado — no hace nada
-        if(isA){removeExtra(o.id);closeReg();renderTrainToday(baseDayType());renderOnlyTL();}
+        if(isA){removeExtra(o.id);closeReg();refreshAfterExtraChange();}
         else{openExtraTimePicker(o,cp);}
       };
     })(opt,isAdded,compat,isBlock);
@@ -2291,7 +2239,7 @@ function openExtraTimePicker(opt, compat){
           el.style.borderColor='var(--c-lime)';
           el.style.color='#0D0D0D';
           _extraPendingMins=mi;
-          setExtraTime(_extraPendingOpt.id,mi);
+          // Selección temporal hasta confirmar.
         };
       })(mins,btn);
       grid.appendChild(btn);
@@ -2315,8 +2263,9 @@ function openExtraTimePicker(opt, compat){
   confirmBtn.style.cssText='display:block;width:calc(100% - 3rem);margin:16px 1.5rem 0;padding:16px;border-radius:var(--r);border:none;background:var(--c-lime);color:#0D0D0D;font-family:Barlow Condensed,sans-serif;font-size:16px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:0.06em;cursor:pointer;text-align:center;';
   confirmBtn.textContent=confirmLabel;
   confirmBtn.onclick=function(){
+    setExtraTime(_extraPendingOpt.id,_extraPendingMins);
     addExtra(_extraPendingOpt.id);
-    closeReg();renderTrainToday(baseDayType());renderOnlyTL();
+    closeReg();refreshAfterExtraChange();
   };
   inner.appendChild(confirmBtn);
 
@@ -2333,13 +2282,19 @@ var _regAlbercaSeries=[];
 // Estado de series de cancha (array de objetos {sprints})
 var _regCanchaSeries=[];
 
+function regModality(item){
+  if(!item||item.type!=='cardio')return '';
+  return item.extraId||(item.id==='cardio'?(getCardioChoice()||'alberca'):'');
+}
+var _regModality='';
 function openReg(id){
   _regId=id;
   var sc=buildSchedule();
   var item=sc.find(function(i){return i.id===id;})||{};
   if(!item.type||item.type==='pausa'||item.type==='fijo')return;
 
-  var cc=getCardioChoice();
+  var cc=regModality(item);
+  _regModality=cc;
   var inner=document.getElementById('reg-inner');
   inner.innerHTML='';
 
@@ -2629,7 +2584,8 @@ function saveReg(){
   var intSel=inner.querySelector('.reg-int-opt.sel');
   if(intSel)l[_regId].intensity=intSel.dataset.int;
 
-  var cc=getCardioChoice();
+  var cc=_regModality;
+  if(cc)l[_regId].modality=cc;
 
   if(cc==='alberca'){
     var warmV=parseInt((document.getElementById('reg-warm-v')||{}).value)||0;
@@ -2687,13 +2643,14 @@ function openTP(key,curVal){
     if(o){
       var mins=parseInt(o.dataset.mins);
       // Si viene de Ajustes, actualiza pending — no guarda
-      var fromAjustes=!!document.getElementById('aj-pesast');
+      var fromAjustes=!_setupDraft&&!!document.querySelector('#view-ajustes.active');
       if(fromAjustes&&_ajPending){
         if(_tpKey==='pesas')_ajPending.pesasT=mins;
         else if(_tpKey==='cardio')_ajPending.cardioT=mins;
         else if(_tpKey==='caminar')_ajPending.caminaT=mins;
       } else {
-        setTrainTime(_tpKey,mins);
+        if(_setupDraft){if(_tpKey==='pesas')_setupDraft.pesasT=mins;else if(_tpKey==='cardio')_setupDraft.cardioT=mins;}
+        else setTrainTime(_tpKey,mins);
         // Actualizar input en setup sheet si existe
         var inp=document.getElementById(_tpKey==='pesas'?'su-t':_tpKey==='cardio'?'su-ct':null);
         if(inp)inp.value=pad(Math.floor(mins/60))+':'+pad(mins%60);
@@ -2732,14 +2689,14 @@ function selectYear(y){
 function closeYP(){document.getElementById('ypicker').classList.remove('show');}
 
 // ── THEME ─────────────────────────────────────────────────────────────
-function applyTheme(dark){
+function applyTheme(dark,persist){
   document.body.setAttribute('data-theme',dark?'dark':'light');
-  localStorage.setItem('mv_theme',dark?'dark':'light');
+  if(persist!==false)localStorage.setItem('mv_theme',dark?'dark':'light');
   document.getElementById('ico-moon').style.display=dark?'none':'';
   document.getElementById('ico-sun').style.display=dark?'':'none';
 }
 function toggleTheme(){applyTheme(document.body.getAttribute('data-theme')!=='dark');}
-(function(){applyTheme(localStorage.getItem('mv_theme')==='dark');})();
+(function(){applyTheme(localStorage.getItem('mv_theme')==='dark',false);})();
 
 // ── VIEWS ─────────────────────────────────────────────────────────────
 function switchView(name,btn){
@@ -3082,8 +3039,9 @@ function importarDatos(input){
 var PWORDS=['pollo','pescado','huevo','atun','frijol','queso','yogurt','carne','salmon','sardina','leguminosa','res','pechuga'];
 function hasProt(s){return s?PWORDS.some(function(w){return s.toLowerCase().indexOf(w)>=0;}):false;}
 
+var _foodFormDate=null;
 function renderFood(){
-  var tk=todayKey();
+  var tk=todayKey();_foodFormDate=tk;
   var entry=foodLog.find(function(e){return e.date===tk;});
   var des=entry?entry.des||'':'',com=entry?entry.com||'':'',cen=entry?entry.cen||'':'',snk=entry?entry.snk||'':'';
   var meals=[des,com,cen,snk].filter(Boolean);
@@ -3143,7 +3101,7 @@ function saveFood(){
   var g=function(id){var e=document.getElementById(id);return e?e.value.trim():'';};
   var des=g('fi-des'),com=g('fi-com'),cen=g('fi-cen'),snk=g('fi-snk');
   if(!des&&!com&&!cen)return;
-  var d=now(),tk=todayKey();
+  var tk=_foodFormDate||todayKey(),parts=tk.split('-'),d=new Date(+parts[0],+parts[1]-1,+parts[2]);
   var entry={date:tk,dateLabel:DE[d.getDay()]+' '+d.getDate()+' '+ME[d.getMonth()],des:des,com:com,cen:cen,snk:snk};
   var idx=foodLog.findIndex(function(e){return e.date===tk;});
   if(idx>=0)foodLog[idx]=entry;else foodLog.unshift(entry);
@@ -3265,30 +3223,31 @@ function exportCSV(){
 }
 
 // ── TICK ──────────────────────────────────────────────────────────────
-var _tickLastNextId=null;
-var _tickLastFuture=null;
-
 function tick(){
-  var d=now();
-  var cl=document.getElementById('clock');if(cl)cl.textContent=pad(d.getHours())+':'+pad(d.getMinutes());
-  var ds=document.getElementById('datestr');if(ds)ds.textContent=DE[d.getDay()]+' '+d.getDate()+' '+ME[d.getMonth()];
-  var chip=document.getElementById('nchip');if(!chip)return;
-  var sc=buildSchedule(),log=getLog(),nm=nowM(),next=null;
-  for(var i=0;i<sc.length;i++){var it=sc[i];var il=log[it.id]||{};if(!il.done&&!il.skip&&it.t>=nm){next=it;break;}}
-  if(next){var df=next.t-nm;chip.textContent=(df>=60?Math.floor(df/60)+'h ':'')+( df%60>0?df%60+'min — ':' — ')+pad(Math.floor(next.t/60))+':'+pad(next.t%60);}
-  else chip.textContent='día cerrado';
-
-  // Refrescar hero si el estado cambió:
-  // 1) El nextItem es distinto al del tick anterior (actividad completada externamente)
-  // 2) Una actividad que era futura acaba de entrar en rango (diff <= 0 o dentro de 90s)
-  var nextId=next?next.id:null;
-  var isFuture=next?(next.t-nm)>0:false;
-  var enteredRange=(_tickLastFuture===true&&isFuture===false);
-  var nextChanged=(nextId!==_tickLastNextId);
-  if(nextChanged||enteredRange){renderHero();}
-  _tickLastNextId=nextId;
-  _tickLastFuture=isFuture;
+  var dk=todayKey(),nm=nowM();
+  if(dk===_lastDay&&nm===_lastMinute)return;
+  var rollover=!!_lastDay&&dk!==_lastDay;
+  var state=dayState(),prev=_daySnapshot;
+  if(rollover){
+    // Evitar que los formularios fechados sigan editando el día anterior.
+    closeSetup();closeTP();openDetailId=null;
+    if(document.getElementById('reg-sheet').classList.contains('show'))closeReg();
+    if(document.getElementById('view-comida').classList.contains('active')){
+      if(document.getElementById('fi-des')){
+        // Mantener el borrador visible; saveFood conserva su fecha original.
+      }else renderFood();
+    }
+    if(document.getElementById('view-historial').classList.contains('active'))renderHist();
+    if(document.getElementById('view-ajustes').classList.contains('active'))renderAjustes();
+    renderHoy(state);return;
+  }
+  // Solo redibujar cuando cambie algo visible (actividad, disponibilidad o registros).
+  function key(st){return JSON.stringify([st.date,st.type,st.special,st.sc,st.log,st.next?st.next.id:null,
+    st.sc.map(function(it){return it.t<=st.nm;})]);}
+  if(!prev||key(prev)!==key(state))renderHoy(state);
+  else{_lastMinute=nm;_daySnapshot=state;renderHeaderStatus(state);updateHeroCountdown(state);}
 }
+document.addEventListener('visibilitychange',function(){if(!document.hidden)tick();});
 
 // ── COLLAPSIBLE HEADER ────────────────────────────────────────────────
 var _ct=document.getElementById('content');
@@ -3322,7 +3281,8 @@ var _sess={
   restRemaining:0,
   startTime:0,
   totalSeries:0,
-  seriesDone:0
+  seriesDone:0,
+  activityId:null,date:null,dia:null,label:null,exerciseCount:0,finished:false
 };
 
 // Construir lista de pasos expandidos desde RUTINA
@@ -3383,6 +3343,7 @@ function openPlanchaSession(){
       step.next=nextEx?nextEx.ex:null;
     }
   });
+  _sess.activityId='plancha';_sess.date=todayKey();_sess.dia=null;_sess.label='Plancha + Lagartijas';_sess.exerciseCount=exercises.length;_sess.finished=false;
   _sess.exercises=steps;
   _sess.step=-1;
   _sess.startTime=Date.now();
@@ -3417,6 +3378,7 @@ function openPlanchaSession(){
 function openSession(dia){
   var r=RUTINA[dia];
   if(!r)return;
+  _sess.activityId='pesas';_sess.date=todayKey();_sess.dia=dia;_sess.label=r.label;_sess.exerciseCount=r.exercises.length;_sess.finished=false;
   _sess.exercises=buildSessionSteps(dia);
   _sess.step=-1;
   _sess.startTime=Date.now();
@@ -3515,8 +3477,7 @@ function renderSessionStep(){
   } else if(step.type==='exercise'){
     showSessionPhase('exercise');
     var isLast=step.serie===step.totalSeries;
-    var exIdx=_sess.exercises.slice(0,_sess.step).filter(function(s){return s.type!=='rest'&&s.ei!==step.ei;}).length;
-    document.getElementById('ex-label').textContent='Ejercicio '+(step.ei+1)+' de '+RUTINA[getPesasDay()].exercises.length;
+    document.getElementById('ex-label').textContent='Ejercicio '+(step.ei+1)+' de '+_sess.exerciseCount;
     document.getElementById('ex-name').textContent=step.ex.name;
     document.getElementById('ex-series').textContent='Serie '+step.serie+' de '+step.totalSeries;
     document.getElementById('ex-reps').textContent=step.ex.reps;
@@ -3525,7 +3486,7 @@ function renderSessionStep(){
     document.getElementById('session-counter').textContent=_sess.seriesDone+' / '+_sess.totalSeries;
     var nextS=_sess.exercises[_sess.step+1];
     document.getElementById('ex-next').textContent=nextS?(nextS.type==='rest'?'Después: '+nextS.restSec+' seg descanso':'Siguiente: '+nextS.ex.name):'Último paso';
-    document.getElementById('session-cta').textContent=isLast&&step.ei===RUTINA[getPesasDay()].exercises.length-1?'Terminar sesión':'Serie completada ✓';
+    document.getElementById('session-cta').textContent=isLast&&step.ei===_sess.exerciseCount-1?'Terminar sesión':'Serie completada ✓';
     document.getElementById('session-cta-sec').style.display='none';
 
   } else if(step.type==='rest'){
@@ -3551,41 +3512,42 @@ function renderSessionStep(){
 }
 
 function finishSession(){
+  if(_sess.finished||!_sess.activityId)return;
+  _sess.finished=true;
   clearInterval(_sess.restTimer);
   showSessionPhase('done');
 
   var elapsed=Math.round((Date.now()-_sess.startTime)/60000);
-  var dia=getPesasDay();
-  var r=RUTINA[dia];
+  var r=_sess.dia?RUTINA[_sess.dia]:null;
+  var count=r?r.exercises.filter(function(e){return e.sets>0;}).length:_sess.exerciseCount;
 
-  document.getElementById('done-sub').textContent=r.label+' completado';
+  document.getElementById('done-sub').textContent=_sess.label+' · sesión completada';
   document.getElementById('done-stats').innerHTML=
     '<div class="session-done-stat"><div class="session-done-stat-val">'+elapsed+'</div><div class="session-done-stat-lbl">minutos</div></div>'+
     '<div class="session-done-stat"><div class="session-done-stat-val">'+_sess.seriesDone+'</div><div class="session-done-stat-lbl">series</div></div>'+
-    '<div class="session-done-stat"><div class="session-done-stat-val">'+r.exercises.filter(function(e){return e.sets>0;}).length+'</div><div class="session-done-stat-lbl">ejercicios</div></div>';
+    '<div class="session-done-stat"><div class="session-done-stat-val">'+count+'</div><div class="session-done-stat-lbl">ejercicios</div></div>';
 
   document.getElementById('session-bar').style.width='100%';
   document.getElementById('session-counter').textContent='✓';
   document.getElementById('session-cta').textContent='Cerrar';
+  document.querySelectorAll('.session-feedback-opt').forEach(function(el){el.classList.remove('sel');});
   document.getElementById('session-cta').disabled=true; // habilitar al seleccionar feedback
   document.getElementById('session-cta').onclick=function(){
-    saveSessionFeedback();
+    this.disabled=true;saveSessionFeedback();
     closeSession();
   };
   document.getElementById('session-cta-sec').style.display='none';
   document.getElementById('session-exit').onclick=function(){closeSession();};
 
-  // Auto-marcar plancha si el día la incluye
-  if(planchaIncludedInPesas()){
-    var l=getLog();
-    if(!l['plancha'])l['plancha']={};
-    l['plancha'].done=pad(Math.floor(nowM()/60))+':'+pad(nowM()%60);
-    l['plancha'].auto=true;
-    saveLog(l);
+  var key='mv_log_'+_sess.date,l=JSON.parse(localStorage.getItem(key)||'{}');
+  var entry=l[_sess.activityId]||{};
+  delete entry.skip;delete entry.skipped;
+  entry.done=actionTime();l[_sess.activityId]=entry;
+  if(_sess.activityId==='pesas'&&(_sess.dia==='A'||_sess.dia==='B')){
+    var pl=l.plancha||{};delete pl.skip;delete pl.skipped;pl.done=entry.done;pl.auto=true;l.plancha=pl;
   }
-
-  // Marcar pesas como done
-  markDone('pesas');
+  localStorage.setItem(key,JSON.stringify(l));
+  celebrateDone(_sess.activityId);showToast(_sess.activityId);renderHoy();
 }
 
 function selectFeedback(el){
@@ -3598,10 +3560,10 @@ function saveSessionFeedback(){
   var sel=document.querySelector('.session-feedback-opt.sel');
   if(!sel)return;
   var fb=sel.dataset.fb;
-  var dia=getPesasDay();
-  // Guardar feedback para motor de fases
-  var key='mv_feedback_'+todayKey()+'_pesas';
+  // La plancha no incrementa el contador de sesiones de pesas.
+  var key='mv_feedback_'+_sess.date+'_'+_sess.activityId;
   localStorage.setItem(key,fb);
+  if(_sess.activityId!=='pesas')return;
   // Contar sesiones para motor de fases
   var count=parseInt(localStorage.getItem('mv_phase_sessions')||'0')+1;
   localStorage.setItem('mv_phase_sessions',count);
