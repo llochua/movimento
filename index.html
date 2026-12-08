@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!-- Movimento · Fase 0.1 · Producción -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -3280,11 +3279,93 @@ var _sess={
   step:-1,       // -1=overview, 0..n=ejercicio/descanso, done=fin
   restTimer:null,
   restRemaining:0,
+  restDeadline:0,
   startTime:0,
   totalSeries:0,
   seriesDone:0,
   activityId:null,date:null,dia:null,label:null,exerciseCount:0,finished:false
 };
+
+// Mantener la pantalla activa solo durante una sesión visible.
+var _sessionWakeLock=null,_sessionWakePending=false,_sessionWakeEpoch=0,_sessionPageAway=false;
+function sessionIsActive(){
+  var el=document.getElementById('session-screen');
+  return !!(el&&el.classList.contains('active')&&!_sess.finished);
+}
+function sessionVisible(){return !document.hidden&&!_sessionPageAway;}
+function sessionWantsWakeLock(){return sessionIsActive()&&sessionVisible();}
+function releaseSessionWakeLock(){
+  _sessionWakeEpoch++;
+  var lock=_sessionWakeLock;_sessionWakeLock=null;
+  if(lock&&!lock.released)lock.release().catch(function(){});
+}
+function requestSessionWakeLock(){
+  if(!navigator.wakeLock||!sessionWantsWakeLock()||_sessionWakePending||
+     (_sessionWakeLock&&!_sessionWakeLock.released))return;
+  var epoch=_sessionWakeEpoch;
+  _sessionWakePending=true;
+  navigator.wakeLock.request('screen').then(function(lock){
+    if(epoch!==_sessionWakeEpoch||!sessionWantsWakeLock()){
+      if(!lock.released)lock.release().catch(function(){});
+      return;
+    }
+    _sessionWakeLock=lock;
+    lock.addEventListener('release',function(){
+      if(_sessionWakeLock===lock)_sessionWakeLock=null;
+    });
+  }).catch(function(){}).finally(function(){
+    _sessionWakePending=false;
+    // Si se ocultó/reabrió la app mientras la solicitud estaba pendiente.
+    if(epoch!==_sessionWakeEpoch&&sessionWantsWakeLock())requestSessionWakeLock();
+  });
+}
+
+// El descanso usa una fecha límite, no el número de ticks recibidos.
+function stopSessionRestTicker(){
+  if(_sess.restTimer!==null)clearInterval(_sess.restTimer);
+  _sess.restTimer=null;
+}
+function clearSessionRest(){
+  stopSessionRestTicker();
+  _sess.restDeadline=0;
+  _sess.restRemaining=0;
+}
+function syncSessionRest(){
+  if(!sessionIsActive()||!sessionVisible()||!_sess.restDeadline)return;
+  var step=_sess.exercises[_sess.step];
+  if(!step||step.type!=='rest'){clearSessionRest();return;}
+  var remaining=Math.max(0,Math.ceil((_sess.restDeadline-Date.now())/1000));
+  _sess.restRemaining=remaining;
+  document.getElementById('rest-timer').textContent=remaining;
+  if(remaining===0){
+    clearSessionRest();
+    if(navigator.vibrate)navigator.vibrate([50,30,80]);
+    _sess.step++;
+    renderSessionStep();
+  }else if(_sess.restTimer===null){
+    _sess.restTimer=setInterval(syncSessionRest,250);
+  }
+}
+function suspendSessionVisibility(){
+  releaseSessionWakeLock();
+  stopSessionRestTicker(); // conservar fecha límite para cuando regrese
+}
+function resumeSessionVisibility(){
+  if(!sessionVisible()||!sessionIsActive())return;
+  syncSessionRest();
+  requestSessionWakeLock();
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden)suspendSessionVisibility();
+  else resumeSessionVisibility();
+});
+window.addEventListener('pagehide',function(){
+  _sessionPageAway=true;suspendSessionVisibility();
+});
+window.addEventListener('pageshow',function(){
+  _sessionPageAway=false;resumeSessionVisibility();
+});
+window.addEventListener('focus',resumeSessionVisibility);
 
 // Construir lista de pasos expandidos desde RUTINA
 function buildSessionSteps(dia){
@@ -3344,6 +3425,7 @@ function openPlanchaSession(){
       step.next=nextEx?nextEx.ex:null;
     }
   });
+  clearSessionRest();
   _sess.activityId='plancha';_sess.date=todayKey();_sess.dia=null;_sess.label='Plancha + Lagartijas';_sess.exerciseCount=exercises.length;_sess.finished=false;
   _sess.exercises=steps;
   _sess.step=-1;
@@ -3372,13 +3454,14 @@ function openPlanchaSession(){
   document.getElementById('session-exit').onclick=function(){closeSession();};
   document.getElementById('session-cta').onclick=function(){advanceSession();};
 
-  if(navigator.wakeLock){navigator.wakeLock.request('screen').catch(function(){});}
   document.getElementById('session-screen').classList.add('active');
+  requestSessionWakeLock();
 }
 
 function openSession(dia){
   var r=RUTINA[dia];
   if(!r)return;
+  clearSessionRest();
   _sess.activityId='pesas';_sess.date=todayKey();_sess.dia=dia;_sess.label=r.label;_sess.exerciseCount=r.exercises.length;_sess.finished=false;
   _sess.exercises=buildSessionSteps(dia);
   _sess.step=-1;
@@ -3408,12 +3491,8 @@ function openSession(dia){
   document.getElementById('session-exit').onclick=function(){closeSession();};
   document.getElementById('session-cta').onclick=function(){advanceSession();};
 
-  // Wakelock
-  if(navigator.wakeLock){
-    navigator.wakeLock.request('screen').catch(function(){});
-  }
-
   document.getElementById('session-screen').classList.add('active');
+  requestSessionWakeLock();
 }
 
 function showSessionPhase(phase){
@@ -3438,7 +3517,7 @@ function advanceSession(){
   }
   if(step.type==='rest'){
     // Saltar descanso
-    clearInterval(_sess.restTimer);
+    clearSessionRest();
     _sess.step++;
     renderSessionStep();
     return;
@@ -3454,6 +3533,7 @@ function advanceSession(){
 }
 
 function renderSessionStep(){
+  clearSessionRest();
   var step=_sess.exercises[_sess.step];
   if(!step){finishSession();return;}
 
@@ -3493,29 +3573,21 @@ function renderSessionStep(){
   } else if(step.type==='rest'){
     showSessionPhase('rest');
     _sess.restRemaining=step.restSec;
+    _sess.restDeadline=Date.now()+step.restSec*1000;
     document.getElementById('rest-timer').textContent=step.restSec;
     document.getElementById('rest-next').textContent=step.next?'Siguiente: '+step.next.name:'';
     document.getElementById('session-cta').textContent='Saltar descanso';
     document.getElementById('session-cta-sec').style.display='none';
 
-    clearInterval(_sess.restTimer);
-    _sess.restTimer=setInterval(function(){
-      _sess.restRemaining--;
-      document.getElementById('rest-timer').textContent=_sess.restRemaining;
-      if(_sess.restRemaining<=0){
-        clearInterval(_sess.restTimer);
-        if(navigator.vibrate)navigator.vibrate([50,30,80]);
-        _sess.step++;
-        renderSessionStep();
-      }
-    },1000);
+    syncSessionRest();
   }
 }
 
 function finishSession(){
   if(_sess.finished||!_sess.activityId)return;
   _sess.finished=true;
-  clearInterval(_sess.restTimer);
+  clearSessionRest();
+  releaseSessionWakeLock();
   showSessionPhase('done');
 
   var elapsed=Math.round((Date.now()-_sess.startTime)/60000);
@@ -3576,8 +3648,9 @@ function saveSessionFeedback(){
 }
 
 function closeSession(){
-  clearInterval(_sess.restTimer);
+  clearSessionRest();
   document.getElementById('session-screen').classList.remove('active');
+  releaseSessionWakeLock();
   renderHoy();
 }
 
