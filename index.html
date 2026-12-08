@@ -514,6 +514,10 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .session-demo[hidden]{display:none;}
 .session-demo video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;}
 .session-demo-caption{font-size:10px;padding:6px 10px;color:#bbb;}
+.session-demo video[hidden],.session-demo iframe[hidden],.session-demo button[hidden],.session-demo a[hidden]{display:none;}
+.session-demo iframe{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;}
+.session-demo-play{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:0;background:#202020;color:#fff;font:inherit;font-size:14px;cursor:pointer;}
+.session-demo-link{color:#ddd;margin-left:6px;text-decoration:underline;}
 .session-target{display:flex;align-items:baseline;gap:8px;margin-bottom:9px;}
 .session-ex-reps{font-size:36px;letter-spacing:-1px;margin:0;line-height:1;}
 .session-ex-reps-label{font-size:12px;color:var(--c-bg);opacity:.7;margin:0;}
@@ -712,7 +716,9 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
       <div class="session-ex-series" id="ex-series"></div>
       <figure class="session-demo" id="ex-demo" hidden>
         <video id="ex-video" muted loop playsinline preload="none" controls aria-label="Demostración del ejercicio"></video>
-        <figcaption class="session-demo-caption">Demostración · Workout Free Videos (CC0)</figcaption>
+        <button type="button" class="session-demo-play" id="ex-demo-play" hidden>▶ Ver demostración</button>
+        <iframe id="ex-demo-frame" title="Demostración del ejercicio" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe>
+        <figcaption class="session-demo-caption"><span id="ex-demo-credit">Demostración · Workout Free Videos (CC0)</span><a class="session-demo-link" id="ex-demo-link" target="_blank" rel="noopener noreferrer" hidden>Ver en YouTube ↗</a></figcaption>
       </figure>
       <div class="session-target">
         <div class="session-ex-reps" id="ex-reps"></div>
@@ -3326,6 +3332,7 @@ var _sess={
 // Registro versionado por sesión. No modifica ni inventa registros históricos.
 var WORKOUT_PREFIX='mv_workout_v1_';
 var EXERCISE_VIDEOS={elev_laterales:'media/exercises/elev_laterales.mp4'};
+var EXERCISE_YOUTUBE={"lagartijas":["FDtNSZb_5vI","LB Fitness & Wellness"],"press_hombro":["dmCfxFlHEHw","OriGym"],"ext_triceps":["-Vyt2QdsR7E","ScottHermanFitness"],"plancha_a":["ufEVqUkdvBk","LB Fitness & Wellness"],"remo_1":["pYcpY20QaE8","ScottHermanFitness"],"curl_biceps":["ykJmrZ5v0Oo","Howcast"],"remo_doble":["2MW94NxnGik","OriGym"],"curl_martillo":["FAKh_gifviY","OriGym"],"plancha_lat":["GlDLLooBuOo","LB Fitness & Wellness"],"sentadilla":["54ak9l8xl1s","Workout Nerdy"],"lunges":["baEtEXe0KRY","Annie Miller"],"peso_muerto":["hQgFixeXdZo","J2FIT Strength & Conditioning"],"talones":["wxwY7GXxL4k","Bodybuilding.com"],"hip_thrust":["JOAggQPTSqc","Invigorate Training"]};
 function workoutShape(ex){
   var timed=String(ex.reps).indexOf('seg')>=0;
   return {timed:timed,side:String(ex.reps).indexOf('c/lado')>=0,
@@ -3381,15 +3388,30 @@ function formatWorkoutSet(r){
 }
 function setWorkoutVideo(ex){
   var video=document.getElementById('ex-video'),box=document.getElementById('ex-demo');
-  var src=ex&&EXERCISE_VIDEOS[ex.id];
-  video.onerror=function(){box.hidden=true;};
-  if(!src){
-    video.pause();if(video.hasAttribute('src')){video.removeAttribute('src');video.load();}
-    box.hidden=true;return;
+  var frame=document.getElementById('ex-demo-frame'),play=document.getElementById('ex-demo-play');
+  var credit=document.getElementById('ex-demo-credit'),link=document.getElementById('ex-demo-link');
+  var src=ex&&EXERCISE_VIDEOS[ex.id],yt=ex&&EXERCISE_YOUTUBE[ex.id];
+  video.onerror=null;video.pause();
+  if(video.hasAttribute('src')){video.removeAttribute('src');video.load();}
+  if(frame.hasAttribute('src'))frame.removeAttribute('src');
+  video.hidden=true;frame.hidden=true;play.hidden=true;link.hidden=true;
+  link.removeAttribute('href');play.onclick=null;
+  box.hidden=!src&&!yt;
+  if(src){
+    credit.textContent='Demostración · Workout Free Videos (CC0)';
+    video.hidden=false;video.muted=true;
+    video.onerror=function(){box.hidden=true;};
+    video.src=src;video.load();
+    var p=video.play();if(p&&p.catch)p.catch(function(){});
+  }else if(yt){
+    credit.textContent='Demostración · '+yt[1];
+    link.href='https://www.youtube.com/watch?v='+yt[0];link.hidden=false;
+    play.hidden=false;
+    play.onclick=function(){
+      frame.src='https://www.youtube-nocookie.com/embed/'+yt[0]+'?playsinline=1&rel=0';
+      frame.hidden=false;play.hidden=true;
+    };
   }
-  box.hidden=false;video.muted=true;
-  if(video.getAttribute('src')!==src){video.src=src;video.load();}
-  var p=video.play();if(p&&p.catch)p.catch(function(){});
 }
 function hideWorkoutFields(){
   document.getElementById('ex-log').hidden=true;
