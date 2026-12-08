@@ -1178,69 +1178,54 @@ function setSpecial(type){
 function specialFreezes(sp){return['vacaciones','viaje','enfermedad_leve','enfermedad_fuerte'].indexOf(sp)>=0;}
 
 // ── MOTOR DE MEMORIA ──────────────────────────────────────────────────
-// Solo cuenta días donde el usuario tuvo plan confirmado
-function daysSince(actType){
-  var d=new Date();
-  var count=0;
-  var foundAny=false;
-  for(var i=1;i<=30;i++){
-    d.setDate(d.getDate()-1);
-    var dk=dateKey(d);
-    var wd=d.getDay();
-    if(wd===0||wd===6)continue;
-    var sp=getSpecial(dk);
-    if(sp&&specialFreezes(sp))continue;
-    var hadPlan=localStorage.getItem('mv_planconf_'+dk)==='1';
-    if(!hadPlan)continue;
-    foundAny=true;
-    var l=JSON.parse(localStorage.getItem('mv_log_'+dk)||'{}');
-    var e=l[actType]||{};
-    if(e.done)return count;
-    // Para cardio: también contar extras de cancha/alberca/gym completados
-    if(actType==='cardio'){
-      var extras=['extra_alberca','extra_cancha','extra_gym'];
-      var hadExtra=extras.some(function(eid){return(l[eid]||{}).done;});
-      if(hadExtra)return count;
-    }
-    count++;
-    if(count>=20)break;
-  }
-  return foundAny?count:0;
+// Contar únicamente sesiones de la modalidad realmente programada.
+function scheduledTypeForDate(d){
+  var wd=d.getDay();
+  return wd===0||wd===6?'rest':wd===1||wd===3||wd===5?'pesas':'cardio';
 }
-function daysSincePlancha(){
-  var d=new Date();
-  var count=0;
-  var foundAny=false;
-  for(var i=1;i<=14;i++){
+function recoveryLog(dk){
+  try{return JSON.parse(localStorage.getItem('mv_log_'+dk)||'{}')||{};}catch(e){return {};}
+}
+function completedRecoveryActivity(log,type){
+  if((log[type]||{}).done)return true;
+  if(type==='cardio')return ['extra_alberca','extra_cancha','extra_gym','extra_cuerda'].some(function(id){return !!(log[id]||{}).done;});
+  return false;
+}
+function missedPlannedSessions(type,limit){
+  var d=now(),count=0;
+  // Hoy no se considera una falta; una sesión completada hoy reinicia el contador.
+  if(completedRecoveryActivity(recoveryLog(dateKey(d)),type))return 0;
+  for(var i=1;i<=limit;i++){
     d.setDate(d.getDate()-1);
-    var dk=dateKey(d);
-    var wd=d.getDay();
-    if(wd===0||wd===6)continue;
+    var dk=dateKey(d),log=recoveryLog(dk);
+    // Reconocer entrenamientos completados aun sin plan confirmado o en descanso.
+    if(completedRecoveryActivity(log,type))return count;
     var sp=getSpecial(dk);
-    if(sp&&specialFreezes(sp))continue;
-    var hadPlan=localStorage.getItem('mv_planconf_'+dk)==='1';
-    if(!hadPlan)continue;
-    foundAny=true;
-    var l=JSON.parse(localStorage.getItem('mv_log_'+dk)||'{}');
-    if((l['plancha']||{}).done)return count;
-    count++;
+    if(specialFreezes(sp)||localStorage.getItem('mv_planconf_'+dk)!=='1')continue;
+    var scheduled=scheduledTypeForDate(d);
+    if(type==='plancha'){
+      // No podemos reconstruir con certeza los días A/B históricos: solo
+      // contamos el bloque independiente de los días de cardio confirmados.
+      if(scheduled==='cardio'&&sp!=='no_laboral_salgo')count++;
+    }else if(scheduled===type)count++;
   }
-  return foundAny?count:0;
+  return count;
+}
+function daysSince(actType){return missedPlannedSessions(actType,30);}
+function daysSincePlancha(){
+  if(baseDayType()!=='cardio'||specialFreezes(getSpecial())||getSpecial()==='no_laboral_salgo')return 0;
+  return missedPlannedSessions('plancha',14);
 }
 function getRecovery(){
-  var sp=getSpecial();
-  if(sp&&specialFreezes(sp))return null;
-  var sinceP=daysSince('pesas');
-  var sinceC=daysSince('cardio');
-  if(sinceP<3&&sinceC<3)return null;
-  if(sinceP>=sinceC)return{type:'pesas',days:sinceP};
-  return{type:'cardio',days:sinceC};
+  if(specialFreezes(getSpecial()))return null;
+  var type=baseDayType();
+  if(type!=='pesas'&&type!=='cardio')return null;
+  var missed=daysSince(type);
+  return missed>=3?{type:type,days:missed}:null;
 }
 function recoveryMsg(r){
   var label=r.type==='pesas'?'pesas':'cardio';
-  if(r.days===2)return'Llevas 2 días sin '+label+'.';
-  if(r.days===3)return'3 días sin '+label+'. Hoy sí.';
-  return r.days+' días. Sin excusas.';
+  return r.days+' sesiones de '+label+' programadas sin completar. Retoma a tu ritmo.';
 }
 
 // ── EFFECTIVE DAY TYPE ────────────────────────────────────────────────
@@ -1498,7 +1483,7 @@ function renderHero(state){
     alertsHtml+='<div class="hero-alert">'+recoveryMsg(recovery)+'</div>';
   }
   if(sincePl>=2){
-    alertsHtml+='<div class="hero-alert plancha">Llevas '+sincePl+' días sin plancha.</div>';
+    alertsHtml+='<div class="hero-alert plancha">'+sincePl+' sesiones de plancha programadas sin completar.</div>';
   }
 
   // Botones
