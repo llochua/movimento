@@ -503,6 +503,39 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .session-ex-desc{font-size:13px;color:var(--c-text2);line-height:1.6;margin-bottom:32px;border-left:2px solid var(--c-border);padding-left:12px;}
 .session-next-hint{font-size:11px;color:var(--c-text3);margin-top:auto;padding-top:12px;}
 
+/* Entrenamiento guiado · registro real */
+.session-main{min-height:0;overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;}
+.session-main > .active{flex-shrink:0;margin-block:auto;}
+.session-exercise.active{margin-block:0;}
+.session-ex-label{margin-bottom:6px;color:var(--c-bg);opacity:.65;}
+.session-ex-name{font-size:clamp(30px,9vw,48px);line-height:.98;letter-spacing:-1px;margin-bottom:8px;}
+.session-ex-series{color:var(--c-bg);opacity:.8;font-size:16px;margin-bottom:12px;}
+.session-demo{margin:0 0 14px;border-radius:14px;overflow:hidden;background:#101010;}
+.session-demo[hidden]{display:none;}
+.session-demo video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;}
+.session-demo-caption{font-size:10px;padding:6px 10px;color:#bbb;}
+.session-target{display:flex;align-items:baseline;gap:8px;margin-bottom:9px;}
+.session-ex-reps{font-size:36px;letter-spacing:-1px;margin:0;line-height:1;}
+.session-ex-reps-label{font-size:12px;color:var(--c-bg);opacity:.7;margin:0;}
+.session-ex-desc{color:var(--c-bg);opacity:.8;margin-bottom:16px;font-size:12px;border-color:currentColor;line-height:1.5;}
+.session-log{border:1px solid color-mix(in srgb,var(--c-bg) 24%,transparent);border-radius:14px;padding:12px;margin-bottom:10px;color:var(--c-bg);}
+.session-log[hidden],.session-log label[hidden],.session-log button[hidden]{display:none;}
+.session-log-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:9px;}
+.session-log-title{font:800 16px 'Barlow Condensed',sans-serif;text-transform:uppercase;}
+.session-log-optional{font-size:10px;opacity:.7;}
+.session-log-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;}
+.session-log-fields label{display:flex;min-width:0;flex-direction:column;gap:5px;font-size:11px;font-weight:600;}
+.session-log-fields input{width:100%;min-width:0;box-sizing:border-box;padding:10px 8px;font:700 20px 'Barlow Condensed',sans-serif;color:var(--c-bg);background:color-mix(in srgb,var(--c-bg) 8%,transparent);border:1px solid color-mix(in srgb,var(--c-bg) 24%,transparent);border-radius:8px;}
+.session-log-fields input:focus{outline:2px solid currentColor;outline-offset:1px;}
+.session-log-fields input::placeholder{color:var(--c-bg);opacity:.4;}
+.session-log-unit,.session-log-prev,.session-log-error{font-size:11px;line-height:1.4;margin-top:8px;}
+.session-log-unit,.session-log-prev{opacity:.75;}
+.session-log-error{color:var(--c-bg);font-weight:700;}
+.session-log-use{font:700 12px 'Barlow Condensed',sans-serif;text-transform:uppercase;color:var(--c-bg);background:transparent;border:1px solid currentColor;border-radius:6px;padding:8px 10px;margin-top:8px;cursor:pointer;}
+.session-next-hint{color:var(--c-bg);opacity:.65;}
+.session-footer{padding-bottom:calc(.85rem + env(safe-area-inset-bottom));}
+@media(max-height:650px){.session-main{padding-top:.5rem;padding-bottom:.5rem}.session-demo video{max-height:150px;}.session-ex-name{font-size:30px;}}
+
 /* FASE: descanso */
 .session-rest{display:none;}
 .session-rest.active{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
@@ -677,9 +710,27 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
       <div class="session-ex-label" id="ex-label"></div>
       <div class="session-ex-name" id="ex-name"></div>
       <div class="session-ex-series" id="ex-series"></div>
-      <div class="session-ex-reps" id="ex-reps"></div>
-      <div class="session-ex-reps-label" id="ex-reps-label"></div>
+      <figure class="session-demo" id="ex-demo" hidden>
+        <video id="ex-video" muted loop playsinline preload="none" controls aria-label="Demostración del ejercicio"></video>
+        <figcaption class="session-demo-caption">Demostración · Workout Free Videos (CC0)</figcaption>
+      </figure>
+      <div class="session-target">
+        <div class="session-ex-reps" id="ex-reps"></div>
+        <div class="session-ex-reps-label" id="ex-reps-label"></div>
+      </div>
       <div class="session-ex-desc" id="ex-desc"></div>
+      <section class="session-log" id="ex-log" hidden aria-label="Registro de la serie">
+        <div class="session-log-head"><span class="session-log-title">Tu serie</span><span class="session-log-optional">Opcional</span></div>
+        <div class="session-log-fields">
+          <label id="ex-weight-wrap">Peso (kg)<input id="ex-weight" type="number" inputmode="decimal" min="0" step="any" placeholder="—" autocomplete="off"></label>
+          <label><span id="ex-actual-label">Reps reales</span><input id="ex-actual" type="number" inputmode="numeric" min="0" step="1" placeholder="—" autocomplete="off"></label>
+          <label id="ex-other-wrap" hidden><span id="ex-other-label">Derecha</span><input id="ex-other" type="number" inputmode="numeric" min="0" step="1" placeholder="—" autocomplete="off"></label>
+        </div>
+        <div class="session-log-unit" id="ex-weight-unit"></div>
+        <div class="session-log-prev" id="ex-previous"></div>
+        <button class="session-log-use" id="ex-use-previous" type="button" hidden>Usar registro anterior</button>
+        <div class="session-log-error" id="ex-log-error" role="status"></div>
+      </section>
       <div class="session-next-hint" id="ex-next"></div>
     </div>
 
@@ -867,7 +918,7 @@ var RUTINA={
     {id:'warm',name:'Calentamiento',sets:0,reps:0,restSec:0,
      desc:'2 min: sentadillas lentas sin peso, círculos de cadera. Activa los glúteos antes de cargar peso.'},
     {id:'sentadilla',name:'Sentadilla con mancuernas',sets:3,reps:'10-12',restSec:60,
-     desc:'Baja a 90°, rodillas no pasan los pies. Espalda recta. Empuja desde los talones al subir.'},
+     desc:'Baja hasta una profundidad cómoda, con rodillas alineadas con los pies. Mantén el torso estable y empuja con todo el pie al subir.'},
     {id:'lunges',name:'Lunges',sets:3,reps:'10 c/lado',restSec:60,
      desc:'Rodilla trasera casi toca el piso. Torso recto. No dejes que la rodilla delantera caiga hacia adentro.'},
     {id:'peso_muerto',name:'Peso muerto rumano',sets:3,reps:10,restSec:60,
@@ -3280,11 +3331,139 @@ var _sess={
   restTimer:null,
   restRemaining:0,
   restDeadline:0,
+  workout:null,previousWorkouts:[],
   startTime:0,
   totalSeries:0,
   seriesDone:0,
   activityId:null,date:null,dia:null,label:null,exerciseCount:0,finished:false
 };
+
+// Registro versionado por sesión. No modifica ni inventa registros históricos.
+var WORKOUT_PREFIX='mv_workout_v1_';
+var EXERCISE_VIDEOS={elev_laterales:'media/exercises/elev_laterales.mp4'};
+function workoutShape(ex){
+  var timed=String(ex.reps).indexOf('seg')>=0;
+  return {timed:timed,side:String(ex.reps).indexOf('c/lado')>=0,
+    weighted:['lagartijas','plancha_a','plancha_lat'].indexOf(ex.id)<0,
+    basis:ex.id==='hip_thrust'||ex.id==='ext_triceps'?'total':'per_dumbbell'};
+}
+function readWorkoutHistory(){
+  var out=[];
+  for(var i=0;i<localStorage.length;i++){
+    var key=localStorage.key(i);
+    if(!key||key.indexOf(WORKOUT_PREFIX)!==0)continue;
+    try{
+      var w=JSON.parse(localStorage.getItem(key));
+      if(w&&w.version===1&&Array.isArray(w.sets)&&Number.isFinite(w.startedAt))out.push(w);
+    }catch(e){}
+  }
+  return out.sort(function(a,b){return b.startedAt-a.startedAt;});
+}
+function beginWorkoutRecord(){
+  _sess.previousWorkouts=readWorkoutHistory();
+  _sess.workout={version:1,id:_sess.startTime+'_'+Math.random().toString(36).slice(2,9),
+    startedAt:_sess.startTime,date:_sess.date,activityId:_sess.activityId,routine:_sess.dia,
+    label:_sess.label,completed:false,endedAt:null,sets:[],feedback:null};
+}
+function persistWorkout(record){
+  try{localStorage.setItem(WORKOUT_PREFIX+record.id,JSON.stringify(record));return true;}
+  catch(e){return false;}
+}
+function actualValue(v){return typeof v==='number'&&Number.isFinite(v)&&v>=0;}
+function recordedSet(r){return r&&(actualValue(r.weightKg)||actualValue(r.actual)||actualValue(r.other));}
+function workoutPrevious(step){
+  var shape=workoutShape(step.ex);
+  for(var i=0;i<_sess.previousWorkouts.length;i++){
+    var w=_sess.previousWorkouts[i];
+    var matches=w.sets.filter(function(r){return r&&r.exerciseId===step.ex.id&&recordedSet(r)&&r.unit===(shape.timed?'sec':'reps')&&r.perSide===shape.side&&(!shape.weighted||r.weightBasis===shape.basis);});
+    if(matches.length)return {record:matches.find(function(r){return r.serie===step.serie;})||matches[matches.length-1],workout:w};
+  }
+  return null;
+}
+function workoutRecentSet(step){
+  if(!_sess.workout)return null;
+  var matches=_sess.workout.sets.filter(function(r){return r.exerciseId===step.ex.id&&recordedSet(r);});
+  return matches.length?matches[matches.length-1]:null;
+}
+function formatWorkoutSet(r){
+  var parts=[];
+  if(actualValue(r.weightKg))parts.push(r.weightKg+' kg');
+  if(actualValue(r.actual)||actualValue(r.other)){
+    var unit=r.unit==='sec'?' s':' reps';
+    parts.push(r.perSide?(actualValue(r.actual)?r.actual:'—')+' izq / '+(actualValue(r.other)?r.other:'—')+' der'+unit:r.actual+unit);
+  }
+  return parts.join(' · ');
+}
+function setWorkoutVideo(ex){
+  var video=document.getElementById('ex-video'),box=document.getElementById('ex-demo');
+  var src=ex&&EXERCISE_VIDEOS[ex.id];
+  video.onerror=function(){box.hidden=true;};
+  if(!src){
+    video.pause();if(video.hasAttribute('src')){video.removeAttribute('src');video.load();}
+    box.hidden=true;return;
+  }
+  box.hidden=false;video.muted=true;
+  if(video.getAttribute('src')!==src){video.src=src;video.load();}
+  var p=video.play();if(p&&p.catch)p.catch(function(){});
+}
+function hideWorkoutFields(){
+  document.getElementById('ex-log').hidden=true;
+  setWorkoutVideo(null);
+}
+function showWorkoutFields(step){
+  var shape=workoutShape(step.ex),previous=workoutPrevious(step),recent=workoutRecentSet(step);
+  var input=document.getElementById('ex-weight'),actual=document.getElementById('ex-actual'),other=document.getElementById('ex-other');
+  input.value='';actual.value='';other.value='';
+  document.getElementById('ex-log').hidden=false;
+  document.getElementById('ex-weight-wrap').hidden=!shape.weighted;
+  document.getElementById('ex-other-wrap').hidden=!shape.side;
+  document.getElementById('ex-actual-label').textContent=(shape.side?'Izquierda':shape.timed?'Segundos reales':'Reps reales')+(shape.side?(shape.timed?' (s)':' (reps)'):'');
+  document.getElementById('ex-other-label').textContent=shape.timed?'Derecha (s)':'Derecha (reps)';
+  document.getElementById('ex-weight-unit').textContent=shape.weighted?(shape.basis==='total'?'Carga total externa en kg. 0 = sin carga.':'Kg por mancuerna. 0 = sin carga.'):'';
+  document.getElementById('ex-previous').textContent=previous?'Registro anterior · '+previous.workout.date+' · '+formatWorkoutSet(previous.record):'Sin registro anterior de este ejercicio.';
+  document.getElementById('ex-log-error').textContent='';
+  var use=document.getElementById('ex-use-previous'),source=recent||(previous&&previous.record);
+  use.hidden=!source;use.textContent=recent?'Repetir serie anterior':'Usar registro anterior';
+  use.onclick=function(){
+    input.value=shape.weighted&&actualValue(source.weightKg)?source.weightKg:'';
+    actual.value=actualValue(source.actual)?source.actual:'';
+    other.value=shape.side&&actualValue(source.other)?source.other:'';
+  };
+  setWorkoutVideo(step.ex);
+}
+function readWorkoutNumber(id,integer){
+  var el=document.getElementById(id);
+  if(el.validity&&el.validity.badInput)throw Error('Revisa los valores de la serie.');
+  var raw=String(el.value).trim();
+  if(raw==='')return null;
+  var v=Number(raw);
+  if(!actualValue(v)||(integer&&!Number.isInteger(v)))throw Error('Usa valores positivos o cero; reps y segundos deben ser enteros.');
+  return v;
+}
+function recordWorkoutSet(step){
+  if(!_sess.workout)return true;
+  var shape=workoutShape(step.ex),r;
+  var error=document.getElementById('ex-log-error');
+  try{
+    r={exerciseId:step.ex.id,name:step.ex.name,serie:step.serie,unit:shape.timed?'sec':'reps',
+      perSide:shape.side,weightBasis:shape.weighted?shape.basis:null,
+      weightKg:shape.weighted?readWorkoutNumber('ex-weight',false):null,
+      actual:readWorkoutNumber('ex-actual',true),
+      other:shape.side?readWorkoutNumber('ex-other',true):null,recordedAt:Date.now()};
+  }catch(e){error.textContent=e.message;return false;}
+  var w=_sess.workout,next=Object.assign({},w,{sets:w.sets.concat([r])});
+  if(!persistWorkout(next)){
+    error.textContent='No se pudo guardar la serie en este dispositivo. Reintenta.';
+    return false;
+  }
+  _sess.workout=next;return true;
+}
+function finishWorkoutRecord(){
+  if(!_sess.workout)return true;
+  var next=Object.assign({},_sess.workout,{completed:true,endedAt:Date.now()});
+  if(!persistWorkout(next))return false;
+  _sess.workout=next;return true;
+}
 
 // Mantener la pantalla activa solo durante una sesión visible.
 var _sessionWakeLock=null,_sessionWakePending=false,_sessionWakeEpoch=0,_sessionPageAway=false;
@@ -3432,6 +3611,7 @@ function openPlanchaSession(){
   _sess.startTime=Date.now();
   _sess.totalSeries=exercises.reduce(function(acc,ex){return acc+ex.sets;},0);
   _sess.seriesDone=0;
+  beginWorkoutRecord();
 
   document.getElementById('ov-title').textContent='Plancha + Lagartijas';
   document.getElementById('ov-sub').textContent='Core · '+exercises.length+' ejercicios';
@@ -3468,6 +3648,7 @@ function openSession(dia){
   _sess.startTime=Date.now();
   _sess.totalSeries=r.exercises.reduce(function(acc,ex){return acc+(ex.sets||0);},0);
   _sess.seriesDone=0;
+  beginWorkoutRecord();
 
   // Render overview
   document.getElementById('ov-title').textContent=r.label;
@@ -3522,8 +3703,8 @@ function advanceSession(){
     renderSessionStep();
     return;
   }
-  // Completar serie/warm
-  if(step.type==='exercise')_sess.seriesDone++;
+  // Completar serie/warm; no avanzar si el registro no se pudo guardar.
+  if(step.type==='exercise'){if(!recordWorkoutSet(step))return;_sess.seriesDone++;}
   _sess.step++;
   if(_sess.step>=_sess.exercises.length){
     finishSession();
@@ -3537,11 +3718,13 @@ function renderSessionStep(){
   var step=_sess.exercises[_sess.step];
   if(!step){finishSession();return;}
 
+  document.getElementById('session-main').scrollTop=0;
   // Progreso
   var pct=Math.round((_sess.step/_sess.exercises.length)*100);
   document.getElementById('session-bar').style.width=pct+'%';
 
   if(step.type==='warm'){
+    hideWorkoutFields();
     showSessionPhase('exercise');
     document.getElementById('ex-label').textContent='Calentamiento';
     document.getElementById('ex-name').textContent=step.ex.name;
@@ -3562,8 +3745,9 @@ function renderSessionStep(){
     document.getElementById('ex-name').textContent=step.ex.name;
     document.getElementById('ex-series').textContent='Serie '+step.serie+' de '+step.totalSeries;
     document.getElementById('ex-reps').textContent=step.ex.reps;
-    document.getElementById('ex-reps-label').textContent=typeof step.ex.reps==='number'?'repeticiones':step.ex.reps.indexOf('seg')>=0?'tiempo':'';
+    document.getElementById('ex-reps-label').textContent=String(step.ex.reps).indexOf('seg')>=0?'objetivo de tiempo':'reps objetivo';
     document.getElementById('ex-desc').textContent=step.ex.desc;
+    showWorkoutFields(step);
     document.getElementById('session-counter').textContent=_sess.seriesDone+' / '+_sess.totalSeries;
     var nextS=_sess.exercises[_sess.step+1];
     document.getElementById('ex-next').textContent=nextS?(nextS.type==='rest'?'Después: '+nextS.restSec+' seg descanso':'Siguiente: '+nextS.ex.name):'Último paso';
@@ -3571,6 +3755,7 @@ function renderSessionStep(){
     document.getElementById('session-cta-sec').style.display='none';
 
   } else if(step.type==='rest'){
+    hideWorkoutFields();
     showSessionPhase('rest');
     _sess.restRemaining=step.restSec;
     _sess.restDeadline=Date.now()+step.restSec*1000;
@@ -3588,13 +3773,15 @@ function finishSession(){
   _sess.finished=true;
   clearSessionRest();
   releaseSessionWakeLock();
+  hideWorkoutFields();
+  var workoutSaved=finishWorkoutRecord();
   showSessionPhase('done');
 
   var elapsed=Math.round((Date.now()-_sess.startTime)/60000);
   var r=_sess.dia?RUTINA[_sess.dia]:null;
   var count=r?r.exercises.filter(function(e){return e.sets>0;}).length:_sess.exerciseCount;
 
-  document.getElementById('done-sub').textContent=_sess.label+' · sesión completada';
+  document.getElementById('done-sub').textContent=_sess.label+' · sesión completada'+(workoutSaved?'':' · No se pudo guardar el cierre del registro detallado');
   document.getElementById('done-stats').innerHTML=
     '<div class="session-done-stat"><div class="session-done-stat-val">'+elapsed+'</div><div class="session-done-stat-lbl">minutos</div></div>'+
     '<div class="session-done-stat"><div class="session-done-stat-val">'+_sess.seriesDone+'</div><div class="session-done-stat-lbl">series</div></div>'+
@@ -3633,6 +3820,7 @@ function saveSessionFeedback(){
   var sel=document.querySelector('.session-feedback-opt.sel');
   if(!sel)return;
   var fb=sel.dataset.fb;
+  if(_sess.workout){var updated=Object.assign({},_sess.workout,{feedback:fb});if(persistWorkout(updated))_sess.workout=updated;}
   // La plancha no incrementa el contador de sesiones de pesas.
   var key='mv_feedback_'+_sess.date+'_'+_sess.activityId;
   localStorage.setItem(key,fb);
@@ -3649,6 +3837,7 @@ function saveSessionFeedback(){
 
 function closeSession(){
   clearSessionRest();
+  hideWorkoutFields();
   document.getElementById('session-screen').classList.remove('active');
   releaseSessionWakeLock();
   renderHoy();
