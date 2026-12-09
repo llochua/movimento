@@ -751,6 +751,15 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .hold-action{background:#D0FF00;color:#111;border:none;}
 .hold-reset{background:transparent;color:#ddd;border:1px solid #666;margin-top:8px;}
 .hold-reset[hidden]{display:none;}
+/* Sugerencias de progresión: siempre opt-in */
+.progress-suggestion[hidden]{display:none;}
+.progress-suggestion{border:1px solid #696f32;border-radius:12px;padding:14px;margin:0 0 14px;background:#202419;color:#fff;}
+.progress-kicker{font:800 12px 'Barlow Condensed',sans-serif;letter-spacing:.13em;color:#d0ff00;}
+.progress-title{font:900 27px/1.1 'Barlow Condensed',sans-serif;margin:6px 0;}
+.progress-reason{font-size:12px;line-height:1.5;color:#d0d0d0;}
+.progress-actions{display:flex;gap:8px;margin-top:12px;}
+.progress-actions button{flex:1;min-height:44px;border-radius:8px;border:1px solid #777;background:transparent;color:#fff;font:800 16px 'Barlow Condensed',sans-serif;cursor:pointer;}
+.progress-actions button:first-child{background:#d0ff00;border-color:#d0ff00;color:#111;}
 </style>
 </head>
 <body>
@@ -828,6 +837,12 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
         <div class="session-ex-reps" id="ex-reps"></div>
         <div class="session-ex-reps-label" id="ex-reps-label"></div>
       </div>
+      <section class="progress-suggestion" id="ex-progression" hidden>
+        <div class="progress-kicker">PROGRESIÓN</div>
+        <div class="progress-title" id="progress-title"></div>
+        <div class="progress-reason" id="progress-reason"></div>
+        <div class="progress-actions"><button type="button" id="progress-accept">Aplicar</button><button type="button" id="progress-keep">Mantener</button></div>
+      </section>
       <section class="hold-timer" id="hold-timer" hidden aria-label="Temporizador de plancha">
         <div class="hold-heading"><span id="hold-side"></span><span id="hold-state">Listo</span></div>
         <div class="hold-clock" id="hold-clock">00:20</div>
@@ -3441,6 +3456,7 @@ function readWorkoutHistory(){
 }
 function beginWorkoutRecord(){
   _sess.previousWorkouts=readWorkoutHistory();
+  _sess.progressPlans={};
   _sess.workout={version:1,id:_sess.startTime+'_'+Math.random().toString(36).slice(2,9),
     startedAt:_sess.startTime,date:_sess.date,activityId:_sess.activityId,routine:_sess.dia,
     label:_sess.label,completed:false,endedAt:null,sets:[],feedback:null};
@@ -3471,6 +3487,80 @@ function weightToKg(value,unit){return unit==='lb'?value*0.45359237:value;}
 function displayWeight(kg,unit){return String(Math.round(weightFromKg(kg,unit)*1000)/1000);}
 function fillWeight(input,kg,unit){input.value=actualValue(kg)?displayWeight(kg,unit):'';input.dataset.weightExact=actualValue(kg)?String(kg):'';input.dataset.weightDisplay=String(input.value);}
 function readWorkoutWeight(input,unit){var value=readWorkoutNumber('ex-weight',false);if(value===null)return null;if(input.dataset.weightDisplay===String(input.value)&&input.dataset.weightExact!==''&&actualValue(Number(input.dataset.weightExact)))return Number(input.dataset.weightExact);return weightToKg(value,unit);}
+// Progresión por ejercicio, basada en series reales de sesiones comparables.
+function progressionBase(ex){
+  var nums=String(ex.reps).match(/\d+/g)||[],low=Number(nums[0])||0;
+  var shape=workoutShape(ex),range=nums.length>1&&String(ex.reps).indexOf('-')>=0;
+  return {low:low,high:shape.timed?Math.max(low,60):shape.weighted?(range?Number(nums[1]):low+2):Math.max(low,20),shape:shape,range:range};
+}
+function progressionSessions(ex,history,routine,activityId){
+  var base=progressionBase(ex),shape=base.shape,days={};
+  return history.filter(function(w){
+    if(!w.completed||w.routine!==routine||(routine===null&&w.activityId!==activityId))return false;
+    return w.sets.some(function(r){return r.exerciseId===ex.id;});
+  }).map(function(w){
+    var rows=w.sets.filter(function(r){return r.exerciseId===ex.id&&r.unit===(shape.timed?'sec':'reps')&&r.perSide===shape.side&&(!shape.weighted||r.weightBasis===shape.basis);});
+    var unique=new Set(rows.map(function(r){return r.serie;}));
+    var valid=rows.length===ex.sets&&unique.size===ex.sets&&rows.every(function(r){return Number.isInteger(r.serie)&&r.serie>=1&&r.serie<=ex.sets&&actualValue(r.actual)&&(!shape.side||actualValue(r.other))&&(!shape.weighted||actualValue(r.weightKg));});
+    var targets=rows.map(function(r){return Number.isInteger(r.goal)&&r.goal>=base.low&&r.goal<=base.high?r.goal:base.low;});
+    var goal=targets.length&&targets.every(function(n){return n===targets[0];})?targets[0]:base.low;
+    var minimum=valid?Math.min.apply(null,rows.map(function(r){return shape.side?Math.min(r.actual,r.other):r.actual;})):null;
+    var kg=valid&&shape.weighted&&rows.every(function(r){return Math.abs(r.weightKg-rows[0].weightKg)<0.00001;})?rows[0].weightKg:null;
+    return {date:w.date,valid:valid,goal:goal,minimum:minimum,kg:kg,feedback:w.feedback};
+  }).filter(function(w){if(days[w.date])return false;days[w.date]=true;return true;});
+}
+function progressionDecision(ex,history,routine,activityId,unit){
+  var base=progressionBase(ex),shape=base.shape,records=progressionSessions(ex,history,routine,activityId),last=records[0],older=records[1];
+  var goal=last?last.goal:base.low,plan={goal:goal,proposal:null,choice:null,weightKg:null};
+  if(!last||!older||!last.valid||!older.valid||last.goal!==older.goal)return plan;
+  if(['bien','facil'].indexOf(last.feedback)<0||['bien','facil'].indexOf(older.feedback)<0||last.minimum<goal||older.minimum<goal)return plan;
+  if(shape.weighted&&(last.kg===null||older.kg===null||Math.abs(last.kg-older.kg)>0.00001))return plan;
+  if(shape.timed&&goal<base.high){
+    plan.proposal={kind:'time',goal:Math.min(base.high,goal+5),from:goal};return plan;
+  }
+  if(!shape.timed&&goal<base.high){
+    var achieved=Math.min(base.high,last.minimum,older.minimum);
+    if(achieved<base.high){plan.proposal={kind:'reps',goal:Math.min(base.high,achieved+1),from:achieved};return plan;}
+    if(!shape.weighted){plan.proposal={kind:'reps',goal:base.high,from:goal};return plan;}
+  }
+  if(shape.weighted&&last.kg>0&&last.feedback==='facil'&&older.feedback==='facil'){
+    var current=weightFromKg(last.kg,unit),increment=unit==='lb'?1:0.5;
+    if(increment/current<=0.1000001&&increment/current>=0.0199999&&last.minimum>=base.high&&older.minimum>=base.high)
+      plan.proposal={kind:'weight',goal:base.low,from:goal,kg:weightToKg(current+increment,unit),oldKg:last.kg};
+  }
+  return plan;
+}
+function sessionProgressPlan(step){
+  var plans=_sess.progressPlans||(_sess.progressPlans={});
+  return plans[step.ex.id]||(plans[step.ex.id]=progressionDecision(step.ex,_sess.previousWorkouts||[],_sess.dia,_sess.activityId,workoutWeightUnit()));
+}
+function progressTargetText(step){
+  var p=sessionProgressPlan(step),shape=workoutShape(step.ex);
+  var base=progressionBase(step.ex);
+  if(base.range&&p.goal===base.low&&p.choice!=='accepted')return step.ex.reps;
+  return p.goal+(shape.timed?' seg':'')+(shape.side?' c/lado':'');
+}
+function updateProgressTarget(step){
+  document.getElementById('ex-reps').textContent=progressTargetText(step);
+}
+function showProgressSuggestion(step,refreshFields){
+  var box=document.getElementById('ex-progression'),p=sessionProgressPlan(step),proposal=p.proposal;
+  box.hidden=step.serie!==1||!proposal||p.choice!==null;
+  if(box.hidden)return;
+  function render(){
+    var unit=workoutWeightUnit();
+    document.getElementById('progress-title').textContent=proposal.kind==='weight'?displayWeight(proposal.oldKg,unit)+' → '+displayWeight(proposal.kg,unit)+' '+unit:proposal.from+' → '+proposal.goal+(proposal.kind==='time'?' segundos':' reps');
+  }
+  render();box._refresh=render;
+  document.getElementById('progress-reason').textContent=proposal.kind==='weight'?'Dos sesiones completas en el máximo de repeticiones, con la misma carga y valoración fácil. Prueba solo si tienes una carga adecuada y conservas la técnica.':'Cumpliste el objetivo en todas las series de dos sesiones bien toleradas. Prueba solo si te sientes cómodo.';
+  document.getElementById('progress-accept').onclick=function(){
+    if(_hold&&(_hold.running||_hold.used))return;
+    p.choice='accepted';p.goal=proposal.goal;p.weightKg=proposal.kind==='weight'?proposal.kg:null;
+    box.hidden=true;refreshFields();updateProgressTarget(step);
+    clearHoldTimer();setupHoldTimer(step);
+  };
+  document.getElementById('progress-keep').onclick=function(){p.choice='kept';box.hidden=true;};
+}
 function formatWorkoutSet(r){
   var parts=[];
   if(actualValue(r.weightKg))parts.push(displayWeight(r.weightKg,workoutWeightUnit())+' '+workoutWeightUnit());
@@ -3509,11 +3599,12 @@ function setWorkoutVideo(ex){
 }
 function hideWorkoutFields(){
   document.getElementById('ex-log').hidden=true;
+  document.getElementById('ex-progression').hidden=true;
   var technique=document.getElementById('ex-technique');technique.ontoggle=null;technique.open=false;
   setWorkoutVideo(null);
 }
 function showWorkoutFields(step){
-  var shape=workoutShape(step.ex),previous=workoutPrevious(step),recent=workoutRecentSet(step);
+  var shape=workoutShape(step.ex),previous=workoutPrevious(step),recent=workoutRecentSet(step),progress=sessionProgressPlan(step);
   var input=document.getElementById('ex-weight'),actual=document.getElementById('ex-actual'),other=document.getElementById('ex-other');
   fillWeight(input,null,workoutWeightUnit());actual.value='';other.value='';
   var status=document.getElementById('ex-log-status');status.textContent='Opcional';
@@ -3536,6 +3627,7 @@ function showWorkoutFields(step){
     try{kg=readWorkoutWeight(input,weightUnit);}catch(e){document.getElementById('ex-log-error').textContent=e.message;return;}
     localStorage.setItem('mv_weight_unit',next);weightUnit=next;
     fillWeight(input,kg,next);renderWeightUnit();
+    var suggestion=document.getElementById('ex-progression');if(!suggestion.hidden&&suggestion._refresh)suggestion._refresh();
     document.getElementById('ex-log-error').textContent='';
   };});
   document.getElementById('ex-log-error').textContent='';
@@ -3550,6 +3642,7 @@ function showWorkoutFields(step){
   use.hidden=!source;use.textContent='Restaurar sugerencia';
   use.onclick=fillPrevious;
   if(source)fillPrevious();
+  if(progress.choice==='accepted'&&step.serie===1){if(actualValue(progress.weightKg))fillWeight(input,progress.weightKg,weightUnit);actual.value='';other.value='';status.textContent='Nuevo objetivo · confirma tus valores';}
   var fields=[input,actual,other];
   fields.forEach(function(el){el.oninput=function(){status.textContent='Valores editados';};});
   document.querySelectorAll('[data-series-field]').forEach(function(btn){
@@ -3566,6 +3659,7 @@ function showWorkoutFields(step){
   technique.ontoggle=function(){
     if(technique.open)setWorkoutVideo(step.ex);else setWorkoutVideo(null);
   };
+  showProgressSuggestion(step,function(){showWorkoutFields(step);});
 }
 function readWorkoutNumber(id,integer){
   var el=document.getElementById(id);
@@ -3582,7 +3676,7 @@ function recordWorkoutSet(step){
   var error=document.getElementById('ex-log-error');
   try{
     r={exerciseId:step.ex.id,name:step.ex.name,serie:step.serie,unit:shape.timed?'sec':'reps',
-      perSide:shape.side,weightBasis:shape.weighted?shape.basis:null,
+      perSide:shape.side,weightBasis:shape.weighted?shape.basis:null,goal:sessionProgressPlan(step).goal,
       weightKg:shape.weighted?readWorkoutWeight(document.getElementById('ex-weight'),workoutWeightUnit()):null,
       actual:readWorkoutNumber('ex-actual',true),
       other:shape.side?readWorkoutNumber('ex-other',true):null,recordedAt:Date.now()};
@@ -3867,7 +3961,7 @@ function resetHoldSide(side){
 function setupHoldTimer(step){
   var match=String(step.ex.reps).match(/(\d+)\s*seg/i);
   if(!match||!Number(match[1]))return;
-  var target=Number(match[1]);
+  var target=sessionProgressPlan(step).goal||Number(match[1]);
   _hold={target:target,remaining:target,perSide:workoutShape(step.ex).side,side:0,started:0,deadline:0,running:false,complete:false,interval:null,used:false};
   document.getElementById('hold-timer').hidden=false;
   document.getElementById('hold-action').onclick=function(){
@@ -3881,6 +3975,7 @@ function setupHoldTimer(step){
     }
     document.getElementById(h.side===0?'ex-actual':'ex-other').value='';
     h.started=Date.now();h.deadline=h.started+h.target*1000;h.running=true;
+    document.getElementById('ex-progression').hidden=true;
     renderHold();syncHold();
   };
   document.getElementById('hold-reset').onclick=function(){if(_hold)resetHoldSide(_hold.side);};
@@ -3951,7 +4046,7 @@ function renderSessionStep(){
     document.getElementById('ex-label').textContent='Ejercicio '+exerciseIndex+' de '+exerciseCount;
     document.getElementById('ex-name').textContent=step.ex.name;
     document.getElementById('ex-series').innerHTML='Serie '+step.serie+' de '+step.totalSeries+'<span class="series-dots" aria-hidden="true">'+Array.from({length:step.totalSeries},function(_,i){return '<i class="'+(i+1<step.serie?'done':i+1===step.serie?'current':'')+'"></i>';}).join('')+'</span>';
-    document.getElementById('ex-reps').textContent=step.ex.reps;
+    updateProgressTarget(step);
     document.getElementById('ex-reps-label').textContent=String(step.ex.reps).indexOf('seg')>=0?'objetivo de tiempo':'reps objetivo';
     document.getElementById('ex-desc').textContent=step.ex.desc;
     showWorkoutFields(step);
