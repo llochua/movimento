@@ -760,6 +760,54 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .progress-actions{display:flex;gap:8px;margin-top:12px;}
 .progress-actions button{flex:1;min-height:44px;border-radius:8px;border:1px solid #777;background:transparent;color:#fff;font:800 16px 'Barlow Condensed',sans-serif;cursor:pointer;}
 .progress-actions button:first-child{background:#d0ff00;border-color:#d0ff00;color:#111;}
+/* Progreso: editorial deportivo, separado del registro diario */
+.pr-page{padding:24px 20px 20px;background:var(--c-bg);}
+.pr-header{margin-bottom:22px;}
+.pr-kicker{font:800 12px 'Barlow Condensed',sans-serif;letter-spacing:.13em;color:var(--c-text2);}
+.pr-header h1{font:900 italic 58px/.95 'Barlow Condensed',sans-serif;letter-spacing:-2px;margin:8px 0;text-transform:uppercase;color:var(--c-text);}
+.pr-header p{color:var(--c-text2);font-size:13px;margin:0;}
+.pr-tabs{display:flex;background:var(--c-surface2);padding:4px;border-radius:10px;gap:4px;}
+.pr-tabs button{flex:1;min-height:42px;border:0;border-radius:7px;background:transparent;color:var(--c-text2);font:800 16px 'Barlow Condensed',sans-serif;cursor:pointer;}
+.pr-tabs button[aria-pressed="true"]{background:var(--c-text);color:var(--c-bg);}
+.pr-nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0;}
+.pr-nav strong{font:800 19px 'Barlow Condensed',sans-serif;text-transform:capitalize;}
+.pr-nav button{min-width:44px;min-height:44px;border:1px solid var(--c-border);border-radius:9px;background:var(--c-surface);color:var(--c-text);font-size:27px;cursor:pointer;}
+.pr-nav button:disabled{opacity:.3;}
+.pr-main-metric{border-radius:14px;background:#171717;color:#fff;padding:20px;margin-bottom:10px;}
+.pr-main-metric .pr-kicker{color:#bbb;}
+.pr-big{font:900 86px/.95 'Barlow Condensed',sans-serif;color:#D0FF00;margin:9px 0;}
+.pr-main-metric>div:last-child{font-size:13px;color:#ddd;}
+.pr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 18px;}
+.pr-metric{display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid var(--c-border);border-radius:12px;background:var(--c-surface);min-width:0;}
+.pr-metric strong{font:900 32px/1 'Barlow Condensed',sans-serif;color:var(--c-text);overflow-wrap:anywhere;}
+.pr-metric span{font-size:13px;font-weight:600;color:var(--c-text);}
+.pr-metric small{font-size:11px;color:var(--c-text2);}
+.pr-page h2,.hist-heading h2{font:900 27px 'Barlow Condensed',sans-serif;margin:25px 0 10px;color:var(--c-text);}
+.pr-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
+.pr-weekdays{display:flex;justify-content:space-around;font-size:11px;color:var(--c-text2);word-spacing:calc((100vw - 125px)/8);margin-bottom:6px;text-align:center;}
+.pr-day{display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--c-border);border-radius:8px;color:var(--c-text2);font:700 16px 'Barlow Condensed',sans-serif;}
+.pr-day.trained{background:#D0FF00;color:#111;border-color:#D0FF00;}
+.pr-day.today{outline:2px solid var(--c-text);outline-offset:-3px;}
+.pr-day.future{opacity:.4;}
+.pr-year{grid-template-columns:repeat(4,minmax(0,1fr));}
+.pr-year-month{display:flex;flex-direction:column;gap:4px;border:1px solid var(--c-border);border-radius:8px;padding:10px;}
+.pr-year-month span{font-size:12px;color:var(--c-text2);}
+.pr-year-month strong{font:800 25px 'Barlow Condensed',sans-serif;}
+.pr-note{font-size:12px;color:var(--c-text2);line-height:1.5;margin:8px 0 18px;}
+.pr-note i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#D0FF00;margin-right:4px;}
+.pr-select-label{font-size:12px;color:var(--c-text2);}
+.pr-select{display:block;width:100%;min-height:48px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:9px;padding:10px;color:var(--c-text);font-size:15px;margin:5px 0 12px;}
+.pr-empty{padding:16px;border:1px dashed var(--c-border);border-radius:10px;font-size:14px;color:var(--c-text2);line-height:1.5;}
+.pr-chart{display:flex;gap:6px;overflow-x:auto;align-items:end;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:12px;}
+.pr-chart-col{flex:1;min-width:35px;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.pr-chart-col span,.pr-chart-col small{font-size:11px;color:var(--c-text2);white-space:nowrap;}
+.pr-chart-track{height:100px;width:100%;display:flex;align-items:flex-end;justify-content:center;}
+.pr-chart-track i{display:block;width:min(24px,80%);border-radius:4px 4px 0 0;background:var(--c-text);}
+.pr-chart-col:last-child i{background:#D0FF00;}
+[data-theme="light"] .pr-chart-col:last-child i{background:#657900;}
+.hist-heading{padding:12px 20px 0;border-top:1px solid var(--c-border);}
+.hist-heading h2{margin:8px 0 2px;}
+.hist-heading span{font-size:12px;color:var(--c-text2);}
 </style>
 </head>
 <body>
@@ -941,6 +989,8 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 
   <!-- HISTORIAL -->
   <div class="view" id="view-historial">
+    <div id="progress-dashboard"></div>
+    <div class="hist-heading"><h2>Historial diario</h2><span>Registro por fecha</span></div>
     <div class="hist-toolbar">
       <button class="hist-nav" onclick="histNav(-1)">&#8249;</button>
       <div class="hist-month" id="hist-month" onclick="openYP()">--</div>
@@ -966,7 +1016,7 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
     <svg viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 2v3M10 2v3M14 2v3"/></svg>Comida
   </button>
   <button class="nbtn" id="nb-historial" onclick="switchView('historial',this)">
-    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Historial
+    <svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 4 2 5-7"/></svg>Progreso
   </button>
   <button class="nbtn" id="nb-ajustes" onclick="switchView('ajustes',this)">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Ajustes
@@ -3251,7 +3301,126 @@ function saveFood(){
 }
 
 // ── HISTORIAL ─────────────────────────────────────────────────────────
+var progressPeriod='week',progressOffset=0,progressExercise='';
+function progressEscape(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];});}
+function progressRange(period,offset,today){
+  var start=new Date(today.getFullYear(),today.getMonth(),today.getDate()),end;
+  if(period==='week'){
+    start.setDate(start.getDate()-((start.getDay()+6)%7)+offset*7);
+    end=new Date(start);end.setDate(end.getDate()+7);
+  }else if(period==='month'){
+    start=new Date(today.getFullYear(),today.getMonth()+offset,1);end=new Date(start.getFullYear(),start.getMonth()+1,1);
+  }else{
+    start=new Date(today.getFullYear()+offset,0,1);end=new Date(start.getFullYear()+1,0,1);
+  }
+  return {start:start,end:end,from:dateKey(start),to:dateKey(end)};
+}
+function progressIsTraining(id,entry){
+  return !!entry.done&&!entry.auto&&['pesas','cardio','plancha','extra_pesas_extra','extra_alberca','extra_cancha','extra_gym','extra_cuerda','extra_rueda'].indexOf(id)>=0;
+}
+function progressSummary(range,today,logs,workouts,meals){
+  var keys=Object.keys(logs).filter(function(k){return k>=range.from&&k<range.to&&k<=today;});
+  var training=0,days=0,actions=0,skipped=0,strength=0,cardio=0,core=0,walking=0,active={};
+  keys.forEach(function(k){
+    var log=logs[k]||{},hasTraining=false;
+    Object.keys(log).forEach(function(id){
+      var e=log[id]||{};
+      if(e.done&&!e.auto){
+        actions++;
+        if(progressIsTraining(id,e)){
+          training++;hasTraining=true;
+          if(id==='pesas'||id==='extra_pesas_extra')strength++;
+          else if(id==='plancha'||id==='extra_rueda')core++;
+          else cardio++;
+        }else if(id==='caminar')walking++;
+      }else if(!e.done&&(e.skip||e.skipped))skipped++;
+    });
+    if(hasTraining){days++;active[k]=true;}
+  });
+  var detailed=workouts.filter(function(w){return w.completed&&w.date>=range.from&&w.date<range.to&&w.date<=today;});
+  var sets=0,minutes=0,measured=0;
+  detailed.forEach(function(w){
+    sets+=w.sets.length;measured+=w.sets.filter(recordedSet).length;
+    if(Number.isFinite(w.endedAt)&&w.endedAt>=w.startedAt)minutes+=Math.round((w.endedAt-w.startedAt)/60000);
+  });
+  var mealDays=new Set(meals.filter(function(m){return m.date>=range.from&&m.date<range.to&&m.date<=today&&['des','com','cen','snk'].some(function(f){return String(m[f]||'').trim();});}).map(function(m){return m.date;})).size;
+  return {training:training,days:days,actions:actions,skipped:skipped,strength:strength,cardio:cardio,core:core,walking:walking,active:active,sets:sets,measured:measured,minutes:minutes,detailed:detailed.length,mealDays:mealDays};
+}
+function progressExerciseData(workouts,id,range,today){
+  var entries=[];
+  workouts.filter(function(w){return w.completed&&w.date>=range.from&&w.date<range.to&&w.date<=today;}).slice().sort(function(a,b){return a.startedAt-b.startedAt;}).forEach(function(w){
+    var rows=w.sets.filter(function(r){return r.exerciseId===id&&actualValue(r.actual)&&(!r.perSide||actualValue(r.other));});
+    if(!rows.length)return;
+    var sample=rows[0],weighted=rows.some(function(r){return actualValue(r.weightKg);});
+    if(weighted)rows=rows.filter(function(r){return actualValue(r.weightKg)&&r.weightBasis===sample.weightBasis;});
+    if(!rows.length)return;
+    function reps(r){return r.perSide?Math.min(r.actual,r.other):r.actual;}
+    rows.sort(function(a,b){return weighted?(b.weightKg-a.weightKg||reps(b)-reps(a)):reps(b)-reps(a);});
+    var r=rows[0];
+    entries.push({date:w.date,name:r.name||id,value:weighted?r.weightKg:reps(r),actual:reps(r),unit:weighted?'weight':r.unit,basis:r.weightBasis,side:r.perSide,weighted:weighted});
+  });
+  if(!entries.length)return [];
+  var last=entries[entries.length-1];
+  return entries.filter(function(r){return r.unit===last.unit&&r.basis===last.basis&&r.side===last.side;});
+}
+function progressMetric(n,label,sub){return '<div class="pr-metric"><strong>'+n+'</strong><span>'+label+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</div>';}
+function progressLabel(range,period){
+  if(period==='year')return String(range.start.getFullYear());
+  if(period==='month')return MF[range.start.getMonth()]+' '+range.start.getFullYear();
+  var end=new Date(range.end);end.setDate(end.getDate()-1);
+  return range.start.getDate()+' '+ME[range.start.getMonth()]+' – '+end.getDate()+' '+ME[end.getMonth()]+' '+end.getFullYear();
+}
+function renderProgress(){
+  var root=document.getElementById('progress-dashboard');if(!root)return;
+  var today=now(),todayStr=dateKey(today),range=progressRange(progressPeriod,progressOffset,today),prev=progressRange(progressPeriod,progressOffset-1,today),logs={};
+  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^mv_log_\d{4}-\d{2}-\d{2}$/.test(k)){try{logs[k.slice(7)]=JSON.parse(localStorage.getItem(k)||'{}');}catch(e){}}}
+  var workouts=readWorkoutHistory(),sum=progressSummary(range,todayStr,logs,workouts,foodLog),old=progressSummary(prev,todayStr,logs,workouts,foodLog);
+  var completePeriod=range.to<=todayStr;
+  var diff=sum.training-old.training;
+  var compare=completePeriod&&old.training>0?(diff>0?'+'+diff:diff)+' entrenamientos vs. periodo anterior':'';
+  var html='<section class="pr-page"><header class="pr-header"><div class="pr-kicker">MOVIMENTO / TUS DATOS</div><h1>Progreso.</h1><p>Lo que has construido, sesión a sesión.</p></header>'+
+    '<div class="pr-tabs" role="group" aria-label="Periodo">'+[['week','Semana'],['month','Mes'],['year','Año']].map(function(p){return '<button type="button" data-pr-period="'+p[0]+'" aria-pressed="'+(p[0]===progressPeriod)+'">'+p[1]+'</button>';}).join('')+'</div>'+
+    '<div class="pr-nav"><button type="button" data-pr-dir="-1" aria-label="Periodo anterior">‹</button><strong>'+progressLabel(range,progressPeriod)+'</strong><button type="button" data-pr-dir="1" aria-label="Periodo siguiente" '+(progressOffset===0?'disabled':'')+'>›</button></div>'+
+    '<div class="pr-main-metric"><div class="pr-kicker">ENTRENAMIENTOS COMPLETADOS</div><div class="pr-big">'+sum.training+'</div><div>'+sum.days+' días con entrenamiento'+(compare?' · '+compare:'')+'</div></div>'+
+    '<div class="pr-grid">'+progressMetric(sum.strength,'Fuerza')+progressMetric(sum.cardio,'Cardio')+progressMetric(sum.core,'Core')+progressMetric(sum.walking,'Caminatas')+'</div>'+
+    '<h2>Constancia</h2>';
+  if(progressPeriod==='year'){
+    html+='<div class="pr-calendar pr-year">'+Array.from({length:12},function(_,m){var prefix=range.start.getFullYear()+'-'+pad(m+1),n=Object.keys(sum.active).filter(function(k){return k.slice(0,7)===prefix;}).length;return '<div class="pr-year-month"><span>'+ME[m]+'</span><strong>'+n+'</strong></div>';}).join('')+'</div><p class="pr-note">Días con entrenamiento por mes.</p>';
+  }else{
+    var cells=[],dt=new Date(range.start);
+    if(progressPeriod==='month'){for(var z=0;z<(dt.getDay()+6)%7;z++)cells.push('<span class="pr-day-empty"></span>');}
+    while(dt<range.end){var dk=dateKey(dt),future=dk>todayStr;cells.push('<span class="pr-day'+(sum.active[dk]?' trained':'')+(future?' future':'')+(dk===todayStr?' today':'')+'" aria-label="'+dk+(sum.active[dk]?' entrenado':' sin entrenamiento registrado')+'">'+dt.getDate()+'</span>');dt.setDate(dt.getDate()+1);}
+    html+='<div class="pr-weekdays">L M M J V S D</div><div class="pr-calendar">'+cells.join('')+'</div><p class="pr-note"><i></i> Día con entrenamiento registrado</p>';
+  }
+  html+='<div class="pr-grid">'+progressMetric(sum.actions,'Actividades hechas','Incluye hábitos y pausas')+progressMetric(sum.skipped,'Actividades saltadas')+progressMetric(sum.sets,'Series guiadas',sum.measured+' con valores')+progressMetric(sum.minutes,'Minutos de sesión','Solo sesiones guiadas')+'</div>'+
+    '<h2>Evolución por ejercicio</h2>';
+  var available={};
+  workouts.filter(function(w){return w.completed;}).forEach(function(w){w.sets.forEach(function(r){if(actualValue(r.actual)&&(!r.perSide||actualValue(r.other)))available[r.exerciseId]=r.name||r.exerciseId;});});
+  var ids=Object.keys(available).sort(function(a,b){return available[a].localeCompare(available[b]);});
+  if(!ids.length)html+='<div class="pr-empty">Todavía no hay series con valores registrados. Aquí aparecerán tus cargas, repeticiones y tiempos.</div>';
+  else{
+    if(ids.indexOf(progressExercise)<0)progressExercise=ids[0];
+    html+='<label class="pr-select-label" for="pr-exercise">Ejercicio</label><select id="pr-exercise" class="pr-select">'+ids.map(function(id){return '<option value="'+progressEscape(id)+'"'+(id===progressExercise?' selected':'')+'>'+progressEscape(available[id])+'</option>';}).join('')+'</select>';
+    var data=progressExerciseData(workouts,progressExercise,range,todayStr);
+    if(!data.length)html+='<div class="pr-empty">Sin series comparables en este periodo.</div>';
+    else{
+      var latest=data[data.length-1],unit=latest.unit==='weight'?workoutWeightUnit():latest.unit==='sec'?'s':'reps';
+      function fmt(v){return latest.unit==='weight'?displayWeight(v,unit):String(v);}
+      var peak=data.reduce(function(a,b){return b.value>a.value?b:a;},data[0]),first=data[0],delta=latest.value-first.value;
+      html+='<div class="pr-grid">'+progressMetric(fmt(latest.value)+' '+unit,'Última sesión',latest.weighted?latest.actual+' reps'+(latest.side?' por lado':''):'')+progressMetric(fmt(peak.value)+' '+unit,'Mejor serie del periodo')+'</div>';
+      var recent=data.slice(-12),max=Math.max(1,...recent.map(function(p){return p.value;}));
+      html+='<div class="pr-chart" role="img" aria-label="Evolución de la mejor serie de cada sesión">'+recent.map(function(p){return '<div class="pr-chart-col"><span>'+fmt(p.value)+'</span><div class="pr-chart-track"><i style="height:'+Math.max(3,p.value/max*100)+'%"></i></div><small>'+p.date.slice(8)+'/'+p.date.slice(5,7)+'</small></div>';}).join('')+'</div>'+
+      '<p class="pr-note">'+(latest.weighted?(latest.basis==='total'?'Carga externa total':'Carga por mancuerna'):(latest.side?'Menor valor entre ambos lados':'Valor registrado'))+' · Mejor serie por sesión. '+(data.length>1?'Cambio entre primera y última: '+(delta>0?'+':'')+(latest.unit==='weight'?Math.round(weightFromKg(delta,unit)*100)/100:delta)+' '+unit+'.':'Registra otra sesión para comparar.')+'</p>';
+    }
+  }
+  html+='<h2>Alimentación</h2><div class="pr-grid">'+progressMetric(sum.mealDays,'Días con comida registrada')+'</div><p class="pr-note">Datos guardados en este dispositivo. No se estiman sesiones o pesos faltantes.</p></section>';
+  root.innerHTML=html;
+  root.querySelectorAll('[data-pr-period]').forEach(function(b){b.onclick=function(){progressPeriod=b.dataset.prPeriod;progressOffset=0;renderProgress();};});
+  root.querySelectorAll('[data-pr-dir]').forEach(function(b){b.onclick=function(){progressOffset=Math.min(0,progressOffset+Number(b.dataset.prDir));renderProgress();};});
+  var select=document.getElementById('pr-exercise');if(select)select.onchange=function(){progressExercise=select.value;renderProgress();};
+}
 function renderHist(){
+  renderProgress();
   var d=now();
   var target=new Date(d.getFullYear(),d.getMonth()+histMonthOffset,1);
   var y=target.getFullYear(),mo=target.getMonth();
