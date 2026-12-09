@@ -809,6 +809,12 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .hist-heading{padding:12px 20px 0;border-top:1px solid var(--c-border);}
 .hist-heading h2{margin:8px 0 2px;}
 .hist-heading span{font-size:12px;color:var(--c-text2);}
+/* Variantes de rutina, elegibles antes de iniciar */
+.ov-variation[hidden]{display:none;}
+.ov-variation{padding:14px;border:1px solid #555f32;border-radius:12px;background:#202419;margin:0 0 14px;color:#fff;}
+.ov-var-name{font:900 23px/1.1 'Barlow Condensed',sans-serif;margin:6px 0;}
+.ov-var-note{font-size:12px;color:#ccc;line-height:1.5;margin:5px 0;}
+.ov-variation button{width:100%;min-height:46px;border:0;border-radius:9px;background:#D0FF00;color:#111;font:800 16px 'Barlow Condensed',sans-serif;margin:9px 0 5px;padding:8px;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -874,6 +880,7 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
     <div class="session-overview" id="session-overview">
       <div class="session-ov-title" id="ov-title"></div>
       <div class="session-ov-sub" id="ov-sub"></div>
+      <div id="ov-variation" class="ov-variation" hidden></div>
       <div class="session-ov-list" id="ov-list"></div>
     </div>
 
@@ -1123,6 +1130,37 @@ var RUTINA={
      desc:'Hombros en la cama o silla. Aprieta los glúteos fuerte arriba. Mantén 1 seg. Baja controlado.'}
   ]}
 };
+// Variantes: mantener cuatro ejercicios ancla y cambiar uno.
+var ROUTINE_VARIANTS={
+  A:{replace:'lagartijas',exercise:{id:'floor_press',name:'Press de pecho en suelo',sets:3,reps:'8-12',restSec:60,desc:'Acostado boca arriba, pies apoyados. Baja las mancuernas hasta que los brazos toquen suavemente el suelo y empuja sin rebotar. Empieza con una carga ligera.'}},
+  B:{replace:'curl_biceps',exercise:{id:'curl_alterno',name:'Curl alterno con mancuernas',sets:3,reps:'10 c/lado',restSec:60,desc:'Alterna los brazos, gira la palma hacia arriba al flexionar. Mantén el codo junto al cuerpo y baja con control, sin balancearte.'}},
+  C:{replace:'lunges',exercise:{id:'lunges_atras',name:'Desplantes hacia atrás',sets:3,reps:'8 c/lado',restSec:60,desc:'Da un paso hacia atrás, baja a una profundidad cómoda y vuelve empujando con el pie delantero. Mantén el equilibrio; empieza sin carga si lo necesitas.'}}
+};
+function routinePreference(dia){
+  try{var p=JSON.parse(localStorage.getItem('mv_routine_variant_'+dia)||'null');if(p&&['base','alternate'].indexOf(p.variant)>=0)return p;}catch(e){}
+  return {variant:'base',since:0};
+}
+function routineFor(dia,variant){
+  var base=RUTINA[dia],alt=ROUTINE_VARIANTS[dia];if(!base)return null;
+  var v=variant||routinePreference(dia).variant;
+  return Object.assign({},base,{variant:v,exercises:base.exercises.map(function(e){return v==='alternate'&&alt&&e.id===alt.replace?Object.assign({},alt.exercise):Object.assign({},e);})});
+}
+function routineVariantReview(dia,pref,history){
+  var alt=ROUTINE_VARIANTS[dia],routine=routineFor(dia,pref.variant);
+  if(!alt||!routine)return {ready:false,count:0};
+  var expected=routine.exercises.filter(function(e){return e.sets>0;}),days={};
+  var same=history.filter(function(w){return w.completed&&w.routine===dia&&w.startedAt>=pref.since&&(w.variant||'base')===pref.variant;}).filter(function(w){
+    if(days[w.date])return false;days[w.date]=true;return true;
+  }).slice(0,3);
+  var valid=same.filter(function(w){
+    return ['bien','facil'].indexOf(w.feedback)>=0&&expected.every(function(ex){
+      var rows=w.sets.filter(function(r){return r.exerciseId===ex.id;});
+      var shape=workoutShape(ex);
+      return rows.length===ex.sets&&new Set(rows.map(function(r){return r.serie;})).size===ex.sets&&rows.every(function(r){return actualValue(r.actual)&&r.actual>0&&(!shape.side||(actualValue(r.other)&&r.other>0))&&(!shape.weighted||actualValue(r.weightKg));});
+    });
+  });
+  return {ready:same.length===3&&valid.length===3,count:valid.length};
+}
 var CARDIO={
   alberca:{name:'Alberca',dT:18*60,
     shortDesc:'Alberca · cardio',
@@ -1472,7 +1510,7 @@ function buildSchedule(){
     if(type==='pesas'){
       var pc=getPesasChoice();
       var dia=getPesasDay();
-      var r=RUTINA[dia];
+      var r=routineFor(dia);
       var st=getSettings();
       var defH=st.pesasDefaultH||20;
       var pt=getTrainTime('pesas',defH*60);
@@ -1505,7 +1543,7 @@ function buildSchedule(){
         items.push({id:'extra_rueda',t:et3,name:'Rueda abdominal',desc:'Extra · core',img:BASE+'rueda.jpg',steps:['3×10 repeticiones — lento y controlado','Espalda recta en todo momento'],type:'fijo',removable:true,extraId:'rueda'});
       }
       if(eid==='pesas_extra'){
-        var extraDia=getPesasDay(),extraRutina=RUTINA[extraDia];
+        var extraDia=getPesasDay(),extraRutina=routineFor(extraDia);
         items.push({id:'extra_pesas_extra',t:getExtraTime(eid,20*60),name:'Casa — Pesas '+extraDia,desc:extraRutina.sub,steps:extraRutina.exercises.map(function(e){return(e.sets>0?e.sets+'×'+e.reps+' ':'')+e.name;}),type:'pesas',routine:extraDia,removable:true,extraId:eid,img:HBG.pesas.img});
       }
     });
@@ -2083,7 +2121,7 @@ function renderSetup(){
   if(type==='pesas'){
     var pc=_setupDraft.pesas;
     var dia=getPesasDay();
-    var rv=RUTINA[dia];
+    var rv=routineFor(dia);
     var defH=st.pesasDefaultH||20;
     var tVal=_setupDraft.pesasT;
     var tStr=pad(Math.floor(tVal/60))+':'+pad(tVal%60);
@@ -3608,7 +3646,7 @@ var _sess={
 // Registro versionado por sesión. No modifica ni inventa registros históricos.
 var WORKOUT_PREFIX='mv_workout_v1_';
 var EXERCISE_VIDEOS={elev_laterales:'media/exercises/elev_laterales.mp4'};
-var EXERCISE_YOUTUBE={"lagartijas":["FDtNSZb_5vI","LB Fitness & Wellness"],"press_hombro":["dmCfxFlHEHw","OriGym"],"ext_triceps":["-Vyt2QdsR7E","ScottHermanFitness"],"plancha_a":["ufEVqUkdvBk","LB Fitness & Wellness"],"remo_1":["pYcpY20QaE8","ScottHermanFitness"],"curl_biceps":["ykJmrZ5v0Oo","Howcast"],"remo_doble":["2MW94NxnGik","OriGym"],"curl_martillo":["FAKh_gifviY","OriGym"],"plancha_lat":["GlDLLooBuOo","LB Fitness & Wellness"],"sentadilla":["54ak9l8xl1s","Workout Nerdy"],"lunges":["baEtEXe0KRY","Annie Miller"],"peso_muerto":["hQgFixeXdZo","J2FIT Strength & Conditioning"],"talones":["wxwY7GXxL4k","Bodybuilding.com"],"hip_thrust":["JOAggQPTSqc","Invigorate Training"]};
+var EXERCISE_YOUTUBE={"floor_press":["T0Y3OBF1bNI","How To Do A Dumbbell Floor Press"],"curl_alterno":["8d2we4UqOSs","Howcast"],"lunges_atras":["jklUSipBe28","Horton Barbell"],"lagartijas":["FDtNSZb_5vI","LB Fitness & Wellness"],"press_hombro":["dmCfxFlHEHw","OriGym"],"ext_triceps":["-Vyt2QdsR7E","ScottHermanFitness"],"plancha_a":["ufEVqUkdvBk","LB Fitness & Wellness"],"remo_1":["pYcpY20QaE8","ScottHermanFitness"],"curl_biceps":["ykJmrZ5v0Oo","Howcast"],"remo_doble":["2MW94NxnGik","OriGym"],"curl_martillo":["FAKh_gifviY","OriGym"],"plancha_lat":["GlDLLooBuOo","LB Fitness & Wellness"],"sentadilla":["54ak9l8xl1s","Workout Nerdy"],"lunges":["baEtEXe0KRY","Annie Miller"],"peso_muerto":["hQgFixeXdZo","J2FIT Strength & Conditioning"],"talones":["wxwY7GXxL4k","Bodybuilding.com"],"hip_thrust":["JOAggQPTSqc","Invigorate Training"]};
 function workoutShape(ex){
   var timed=String(ex.reps).indexOf('seg')>=0;
   return {timed:timed,side:String(ex.reps).indexOf('c/lado')>=0,
@@ -3632,7 +3670,7 @@ function beginWorkoutRecord(){
   _sess.progressPlans={};
   _sess.workout={version:1,id:_sess.startTime+'_'+Math.random().toString(36).slice(2,9),
     startedAt:_sess.startTime,date:_sess.date,activityId:_sess.activityId,routine:_sess.dia,
-    label:_sess.label,completed:false,endedAt:null,sets:[],feedback:null};
+    label:_sess.label,variant:_sess.dia?(_sess.variant||'base'):null,completed:false,endedAt:null,sets:[],feedback:null};
 }
 function persistWorkout(record){
   try{localStorage.setItem(WORKOUT_PREFIX+record.id,JSON.stringify(record));return true;}
@@ -3952,8 +3990,8 @@ window.addEventListener('pageshow',function(){
 window.addEventListener('focus',resumeSessionVisibility);
 
 // Construir lista de pasos expandidos desde RUTINA
-function buildSessionSteps(dia){
-  var r=RUTINA[dia];
+function buildSessionSteps(dia,variant){
+  var r=routineFor(dia,variant);
   if(!r)return[];
   var steps=[];
   r.exercises.forEach(function(ex,ei){
@@ -4010,6 +4048,8 @@ function openPlanchaSession(){
     }
   });
   clearSessionRest();
+  document.getElementById('ov-variation').hidden=true;
+  _sess.variant=null;
   _sess.activityId='plancha';_sess.date=todayKey();_sess.dia=null;_sess.label='Plancha + Lagartijas';_sess.exerciseCount=exercises.length;_sess.finished=false;
   _sess.exercises=steps;
   _sess.step=-1;
@@ -4044,30 +4084,19 @@ function openPlanchaSession(){
 }
 
 function openSession(dia,activityId){
-  var r=RUTINA[dia];
+  var r=routineFor(dia);
   if(!r)return;
   clearSessionRest();
   _sess.activityId=activityId||'pesas';_sess.date=todayKey();_sess.dia=dia;_sess.label=r.label;_sess.exerciseCount=r.exercises.length;_sess.finished=false;
-  _sess.exercises=buildSessionSteps(dia);
+  _sess.variant=r.variant;
+  _sess.exercises=buildSessionSteps(dia,r.variant);
   _sess.step=-1;
   _sess.startTime=Date.now();
   _sess.totalSeries=r.exercises.reduce(function(acc,ex){return acc+(ex.sets||0);},0);
   _sess.seriesDone=0;
   beginWorkoutRecord();
 
-  // Render overview
-  document.getElementById('ov-title').textContent=r.label;
-  document.getElementById('ov-sub').textContent=r.sub+' · '+r.exercises.length+' ejercicios';
-  var list=document.getElementById('ov-list');
-  list.innerHTML=r.exercises.map(function(ex,i){
-    var detail=ex.sets===0?'Calentamiento':ex.sets+'×'+(typeof ex.reps==='string'?ex.reps:ex.reps+' reps');
-    return'<div class="session-ov-item">'+
-      '<div class="session-ov-num">'+(i+1)+'</div>'+
-      '<div style="flex:1"><div class="session-ov-name">'+ex.name+'</div></div>'+
-      '<div class="session-ov-detail">'+detail+'</div>'+
-    '</div>';
-  }).join('');
-
+  renderRoutineOverview();
   showSessionPhase('overview');
   document.getElementById('session-bar').style.width='0%';
   document.getElementById('session-counter').textContent='';
@@ -4081,6 +4110,30 @@ function openSession(dia,activityId){
   requestSessionWakeLock();
 }
 
+function renderRoutineOverview(){
+  var dia=_sess.dia,r=routineFor(dia,_sess.variant),alt=ROUTINE_VARIANTS[dia],pref=routinePreference(dia);
+  document.getElementById('ov-title').textContent=r.label;
+  document.getElementById('ov-sub').textContent=r.sub+' · '+r.exercises.filter(function(e){return e.sets>0;}).length+' ejercicios';
+  document.getElementById('ov-list').innerHTML=r.exercises.map(function(ex,i){
+    var detail=ex.sets===0?'Calentamiento':ex.sets+'×'+(typeof ex.reps==='string'?ex.reps:ex.reps+' reps');
+    return '<div class="session-ov-item"><div class="session-ov-num">'+(i+1)+'</div><div style="flex:1"><div class="session-ov-name">'+ex.name+'</div></div><div class="session-ov-detail">'+detail+'</div></div>';
+  }).join('');
+  var box=document.getElementById('ov-variation');box.hidden=!alt;if(!alt)return;
+  var review=routineVariantReview(dia,pref,_sess.previousWorkouts||[]);
+  var original=RUTINA[dia].exercises.find(function(e){return e.id===alt.replace;});
+  var next=r.variant==='base'?'alternate':'base',nextName=next==='alternate'?alt.exercise.name:original.name;
+  box.innerHTML='<div class="progress-kicker">RUTINA '+(r.variant==='base'?'BASE':'ALTERNATIVA')+'</div><div class="ov-var-name">'+(r.variant==='base'?original.name:alt.exercise.name)+'</div>'+
+    '<div class="ov-var-note">'+(review.ready?'Has completado tres sesiones bien toleradas de esta variante. Puedes probar otra, si quieres.':'Mantén esta variante para comparar tus registros. Puedes elegir otra antes de comenzar.')+'</div>'+
+    '<button type="button" id="ov-var-switch">'+(next==='alternate'?'Probar: ':'Volver a: ')+nextName+'</button>'+
+    '<div class="ov-var-note">Solo cambia un ejercicio; los otros cuatro ejercicios se mantienen. Si es nuevo, comienza ligero.</div>';
+  document.getElementById('ov-var-switch').onclick=function(){
+    if(_sess.step!==-1)return;
+    try{localStorage.setItem('mv_routine_variant_'+dia,JSON.stringify({variant:next,since:Date.now()}));}catch(e){return;}
+    _sess.variant=next;_sess.exercises=buildSessionSteps(dia,next);
+    _sess.workout.variant=next;
+    renderRoutineOverview();renderHoy();
+  };
+}
 function showSessionPhase(phase){
   ['overview','exercise','rest','done'].forEach(function(p){
     var el=document.getElementById('session-'+p);
@@ -4258,7 +4311,7 @@ function finishSession(){
   showSessionPhase('done');
 
   var elapsed=Math.round((Date.now()-_sess.startTime)/60000);
-  var r=_sess.dia?RUTINA[_sess.dia]:null;
+  var r=_sess.dia?routineFor(_sess.dia,_sess.variant):null;
   var count=r?r.exercises.filter(function(e){return e.sets>0;}).length:_sess.exerciseCount;
 
   document.getElementById('done-sub').textContent=_sess.label+' · sesión completada'+(workoutSaved?'':' · No se pudo guardar el cierre del registro detallado');
