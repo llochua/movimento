@@ -784,7 +784,8 @@ button{font-family:'Barlow',sans-serif;cursor:pointer;}
 .pr-metric small{font-size:11px;color:var(--c-text2);}
 .pr-page h2,.hist-heading h2{font:900 27px 'Barlow Condensed',sans-serif;margin:25px 0 10px;color:var(--c-text);}
 .pr-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
-.pr-weekdays{display:flex;justify-content:space-around;font-size:11px;color:var(--c-text2);word-spacing:calc((100vw - 125px)/8);margin-bottom:6px;text-align:center;}
+.pr-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;font-size:11px;color:var(--c-text2);margin-bottom:6px;text-align:center;}
+.pr-ex-tabs{margin-bottom:12px;}
 .pr-day{display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--c-border);border-radius:8px;color:var(--c-text2);font:700 16px 'Barlow Condensed',sans-serif;}
 .pr-day.trained{background:#D0FF00;color:#111;border-color:#D0FF00;}
 .pr-day.today{outline:2px solid var(--c-text);outline-offset:-3px;}
@@ -3301,7 +3302,7 @@ function saveFood(){
 }
 
 // ── HISTORIAL ─────────────────────────────────────────────────────────
-var progressPeriod='week',progressOffset=0,progressExercise='';
+var progressPeriod='week',progressOffset=0,progressExercise='',progressExerciseMetric='weight';
 function progressEscape(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];});}
 function progressRange(period,offset,today){
   var start=new Date(today.getFullYear(),today.getMonth(),today.getDate()),end;
@@ -3346,18 +3347,18 @@ function progressSummary(range,today,logs,workouts,meals){
   var mealDays=new Set(meals.filter(function(m){return m.date>=range.from&&m.date<range.to&&m.date<=today&&['des','com','cen','snk'].some(function(f){return String(m[f]||'').trim();});}).map(function(m){return m.date;})).size;
   return {training:training,days:days,actions:actions,skipped:skipped,strength:strength,cardio:cardio,core:core,walking:walking,active:active,sets:sets,measured:measured,minutes:minutes,detailed:detailed.length,mealDays:mealDays};
 }
-function progressExerciseData(workouts,id,range,today){
+function progressExerciseData(workouts,id,range,today,metric){
   var entries=[];
   workouts.filter(function(w){return w.completed&&w.date>=range.from&&w.date<range.to&&w.date<=today;}).slice().sort(function(a,b){return a.startedAt-b.startedAt;}).forEach(function(w){
     var rows=w.sets.filter(function(r){return r.exerciseId===id&&actualValue(r.actual)&&(!r.perSide||actualValue(r.other));});
     if(!rows.length)return;
-    var sample=rows[0],weighted=rows.some(function(r){return actualValue(r.weightKg);});
+    var sample=rows.find(function(r){return actualValue(r.weightKg);})||rows[0],weighted=metric!=='reps'&&rows.some(function(r){return actualValue(r.weightKg);});
     if(weighted)rows=rows.filter(function(r){return actualValue(r.weightKg)&&r.weightBasis===sample.weightBasis;});
     if(!rows.length)return;
     function reps(r){return r.perSide?Math.min(r.actual,r.other):r.actual;}
     rows.sort(function(a,b){return weighted?(b.weightKg-a.weightKg||reps(b)-reps(a)):reps(b)-reps(a);});
     var r=rows[0];
-    entries.push({date:w.date,name:r.name||id,value:weighted?r.weightKg:reps(r),actual:reps(r),unit:weighted?'weight':r.unit,basis:r.weightBasis,side:r.perSide,weighted:weighted});
+    entries.push({date:w.date,name:r.name||id,value:weighted?r.weightKg:reps(r),actual:reps(r),unit:weighted?'weight':r.unit,basis:weighted?r.weightBasis:null,side:r.perSide,weighted:weighted});
   });
   if(!entries.length)return [];
   var last=entries[entries.length-1];
@@ -3390,7 +3391,7 @@ function renderProgress(){
     var cells=[],dt=new Date(range.start);
     if(progressPeriod==='month'){for(var z=0;z<(dt.getDay()+6)%7;z++)cells.push('<span class="pr-day-empty"></span>');}
     while(dt<range.end){var dk=dateKey(dt),future=dk>todayStr;cells.push('<span class="pr-day'+(sum.active[dk]?' trained':'')+(future?' future':'')+(dk===todayStr?' today':'')+'" aria-label="'+dk+(sum.active[dk]?' entrenado':' sin entrenamiento registrado')+'">'+dt.getDate()+'</span>');dt.setDate(dt.getDate()+1);}
-    html+='<div class="pr-weekdays">L M M J V S D</div><div class="pr-calendar">'+cells.join('')+'</div><p class="pr-note"><i></i> Día con entrenamiento registrado</p>';
+    html+='<div class="pr-weekdays"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="pr-calendar">'+cells.join('')+'</div><p class="pr-note"><i></i> Día con entrenamiento registrado</p>';
   }
   html+='<div class="pr-grid">'+progressMetric(sum.actions,'Actividades hechas','Incluye hábitos y pausas')+progressMetric(sum.skipped,'Actividades saltadas')+progressMetric(sum.sets,'Series guiadas',sum.measured+' con valores')+progressMetric(sum.minutes,'Minutos de sesión','Solo sesiones guiadas')+'</div>'+
     '<h2>Evolución por ejercicio</h2>';
@@ -3401,7 +3402,9 @@ function renderProgress(){
   else{
     if(ids.indexOf(progressExercise)<0)progressExercise=ids[0];
     html+='<label class="pr-select-label" for="pr-exercise">Ejercicio</label><select id="pr-exercise" class="pr-select">'+ids.map(function(id){return '<option value="'+progressEscape(id)+'"'+(id===progressExercise?' selected':'')+'>'+progressEscape(available[id])+'</option>';}).join('')+'</select>';
-    var data=progressExerciseData(workouts,progressExercise,range,todayStr);
+    var hasWeight=workouts.some(function(w){return w.completed&&w.sets.some(function(r){return r.exerciseId===progressExercise&&actualValue(r.weightKg);});});
+    if(hasWeight)html+='<div class="pr-tabs pr-ex-tabs" role="group" aria-label="Métrica">'+[['weight','Carga'],['reps','Repeticiones']].map(function(p){return '<button type="button" data-pr-metric="'+p[0]+'" aria-pressed="'+(p[0]===progressExerciseMetric)+'">'+p[1]+'</button>';}).join('')+'</div>';
+    var data=progressExerciseData(workouts,progressExercise,range,todayStr,hasWeight?progressExerciseMetric:'reps');
     if(!data.length)html+='<div class="pr-empty">Sin series comparables en este periodo.</div>';
     else{
       var latest=data[data.length-1],unit=latest.unit==='weight'?workoutWeightUnit():latest.unit==='sec'?'s':'reps';
@@ -3417,7 +3420,8 @@ function renderProgress(){
   root.innerHTML=html;
   root.querySelectorAll('[data-pr-period]').forEach(function(b){b.onclick=function(){progressPeriod=b.dataset.prPeriod;progressOffset=0;renderProgress();};});
   root.querySelectorAll('[data-pr-dir]').forEach(function(b){b.onclick=function(){progressOffset=Math.min(0,progressOffset+Number(b.dataset.prDir));renderProgress();};});
-  var select=document.getElementById('pr-exercise');if(select)select.onchange=function(){progressExercise=select.value;renderProgress();};
+  root.querySelectorAll('[data-pr-metric]').forEach(function(b){b.onclick=function(){progressExerciseMetric=b.dataset.prMetric;renderProgress();};});
+  var select=document.getElementById('pr-exercise');if(select)select.onchange=function(){progressExercise=select.value;progressExerciseMetric='weight';renderProgress();};
 }
 function renderHist(){
   renderProgress();
